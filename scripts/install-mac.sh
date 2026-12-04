@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Kacha macOS One-Line Beginner Installer
-# 自动下载最新正式版 Kacha.app 并安装到 /Applications，
-# 自动清除 Quarantine 属性，彻底避免「无法验证开发者 / 已损坏」拦截弹窗。
+# 自动识别 Apple Silicon (M 系列) 与 Intel (x64) 芯片，下载匹配的最新正式版并安装到 /Applications，
+# 自动清除 Quarantine 属性，彻底避免浏览器下载触发的「无法验证开发者 / 已损坏」拦截弹窗。
 
 REPO="reddaylight/kacha"
 APP_NAME="Kacha.app"
@@ -12,7 +12,7 @@ TARGET_APP="${INSTALL_DIR}/${APP_NAME}"
 
 echo ""
 echo "=================================================="
-echo "  Kacha（咔嚓）macOS 一键安装工具（免拦截自动配置）"
+echo "  Kacha（咔嚓）macOS 一键安装工具（全芯片自动识别）"
 echo "=================================================="
 echo ""
 
@@ -21,8 +21,8 @@ if [[ "${ARCH}" == "arm64" ]]; then
   ARCH_LABEL="Apple Silicon (M1/M2/M3/M4)"
   ASSET_REGEX='Kacha-[0-9.]+-arm64-mac\.zip'
 else
-  ARCH_LABEL="Intel (x64)"
-  ASSET_REGEX='Kacha-[0-9.]+-(universal|x86_64|mac)\.zip'
+  ARCH_LABEL="Intel (x86_64)"
+  ASSET_REGEX='Kacha-[0-9.]+-x64-mac\.zip'
 fi
 
 echo "▶ 检测到本机架构: ${ARCH_LABEL}"
@@ -33,7 +33,7 @@ TAG_NAME="$(printf '%s' "${RELEASE_JSON}" | grep -oE '"tag_name"[[:space:]]*:[[:
 DOWNLOAD_URL="$(printf '%s' "${RELEASE_JSON}" | grep -oE "https://github.com/${REPO}/releases/download/[^\"]+${ASSET_REGEX}" | head -n 1)"
 
 if [[ -z "${DOWNLOAD_URL}" ]]; then
-  DOWNLOAD_URL="$(printf '%s' "${RELEASE_JSON}" | grep -oE "https://github.com/${REPO}/releases/download/[^\"]+Kacha-[0-9.]+[^\"]*\.zip" | head -n 1)"
+  DOWNLOAD_URL="$(printf '%s' "${RELEASE_JSON}" | grep -oE "https://github.com/${REPO}/releases/download/[^\"]+Kacha-[0-9.]+-universal-mac\.zip" | head -n 1)"
 fi
 
 if [[ -z "${DOWNLOAD_URL}" ]]; then
@@ -61,7 +61,6 @@ if [[ -z "${FOUND_APP}" ]]; then
   exit 1
 fi
 
-# Close existing Kacha instance cleanly if running
 pkill -x "Kacha" >/dev/null 2>&1 || true
 sleep 0.5
 
@@ -78,7 +77,7 @@ else
 fi
 
 echo ""
-echo "✓ Kacha ${TAG_NAME} 安装完成！"
+echo "✓ Kacha ${TAG_NAME} (${ARCH_LABEL}) 安装完成！"
 echo "  提示：启动后常驻顶部菜单栏，默认快捷键 ⌘⇧A 截屏；首次使用请在「系统设置 → 隐私与安全性 → 屏幕录制」中勾选 Kacha。"
 echo ""
 open "${TARGET_APP}"

@@ -7,20 +7,19 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v0.1.0)'
+        description: 'Release tag (e.g. v0.2.0)'
         required: true
 
 permissions:
   contents: write
 
 jobs:
-  release-macos:
-    name: Build & Publish macOS Release
+  build-macos:
+    name: Build macOS (Apple Silicon + Intel + Universal)
     runs-on: macos-15
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Resolve version
         id: meta
@@ -29,40 +28,123 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
-      - name: Package Release DMG, ZIP & SHA256SUMS
+      - name: Build & Package macOS arm64, x64, and Universal DMG/ZIP
         run: |
           chmod +x scripts/build-app.sh scripts/package-release.sh
-          ./scripts/package-release.sh "${{ steps.meta.outputs.version }}"
+          ./scripts/package-release.sh "${{ steps.meta.outputs.version }}" all
 
-      - name: Publish GitHub Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: dist/release/Kacha-*
+
+  build-windows:
+    name: Build Windows (x64 Setup + Portable + ZIP)
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run Windows unit tests
+        run: dotnet test windows/Kacha.Core.Tests/Kacha.Core.Tests.csproj -c Release
+
+      - name: Publish Portable EXE, ZIP, and Inno Setup Installer
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          dotnet publish windows/Kacha.App/Kacha.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o windows/publish-win-x64
+          New-Item -ItemType Directory -Force -Path dist/release-win | Out-Null
+          Copy-Item windows/publish-win-x64/Kacha.exe "dist/release-win/Kacha-$ver-win-x64-portable.exe"
+          Compress-Archive -Path windows/publish-win-x64/Kacha.exe -DestinationPath "dist/release-win/Kacha-$ver-win-x64.zip" -Force
+          iscc "/DAppVersion=$ver" windows/installer/kacha-setup.iss
+          dir dist/release-win
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/release-win/Kacha-*
+
+  publish:
+    name: Publish Unified Multi-Platform GitHub Release
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve tag
+        id: meta
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd release-assets
+          sha256sum Kacha-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          cat > release_notes.md << 'EOF'
+          VER="${{ steps.meta.outputs.version }}"
+          cat > release_notes.md << EOF
           ## 🚀 新手零门槛安装指南 / Quick Install
 
-          ### 🍎 macOS (Apple Silicon M1/M2/M3/M4)
+          ### 🍎 macOS（Apple Silicon M 系列 & Intel 芯片全支持）
 
-          **方式一：一键安装（强烈推荐，自动安装到 `/Applications` 并清除未公证拦截）**
+          **方式一：一键安装（强烈推荐，自动识别本机芯片并清除未公证拦截）**
           打开 Mac「终端 (Terminal)」，复制粘贴下面一行并回车：
-          ```bash
+          \`\`\`bash
           curl -fsSL https://raw.githubusercontent.com/reddaylight/kacha/main/scripts/install-mac.sh | bash
-          ```
+          \`\`\`
 
-          **方式二：手动下载 `.dmg` / `.zip`**
-          - 下载 `Kacha-*-arm64.dmg` 拖入「应用程序」。
-          - 开源软件无付费苹果公证，如首次打开提示「无法验证开发者 / 已损坏」，在终端执行一次：
-            ```bash
+          **方式二：手动下载 \`.dmg\` 安装**
+          - **M1 / M2 / M3 / M4 芯片**：下载 \`Kacha-${VER}-arm64.dmg\`
+          - **Intel 芯片**：下载 \`Kacha-${VER}-x64.dmg\`
+          - **通用版（不确定芯片）**：下载 \`Kacha-${VER}-universal.dmg\`
+          - 如首次打开提示「无法验证开发者 / 已损坏」，在终端执行一次：
+            \`\`\`bash
             xattr -cr /Applications/Kacha.app
-            ```
-          - 启动后图标常驻顶部菜单栏（默认快捷键 `⌘⇧A` 截屏）。首次截屏请在「系统设置 → 隐私与安全性 → 屏幕录制」中勾选 **Kacha**。
+            \`\`\`
+          - 启动后图标常驻顶部菜单栏（默认快捷键 \`⌘⇧A\`），首次截屏请在「系统设置 → 隐私与安全性 → 屏幕录制」中勾选 **Kacha**。
+
+          ---
+
+          ### 🪟 Windows 10 / 11（64 位 x64）
+          - **标准安装版（推荐）**：下载 \`Kacha-${VER}-win-x64-setup.exe\`，支持一键安装、开始菜单快捷方式与开机自启。
+          - **绿色便携版**：下载 \`Kacha-${VER}-win-x64-portable.exe\` 或 \`Kacha-${VER}-win-x64.zip\`，免安装双击即用（默认快捷键 \`Ctrl+Shift+A\`）。
+          - 若首次运行弹出 Windows SmartScreen 蓝色提示（独立开源软件未购商业签名证书），点击 **「更多信息 (More info)」 → 「仍要运行 (Run anyway)」** 即可。
+
+          ---
+
+          每个发行版均附带 \`SHA256SUMS.txt\` 供校验文件完整性。
           EOF
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/release/* --clobber
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --title "Kacha ${TAG}" --notes-file release_notes.md
           else
-            gh release create "$TAG" dist/release/* \
+            gh release create "$TAG" release-assets/* \
               --title "Kacha ${TAG}" \
               --notes-file release_notes.md
           fi

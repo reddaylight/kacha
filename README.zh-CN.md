@@ -1,13 +1,13 @@
 <div align="center">
   <a href="https://github.com/reddaylight/kacha/releases">
-    <img src="docs/images/social-preview.png" alt="Kacha 咔嚓 — 开源原生 macOS 截图 · 贴图 · OCR · AI Pro · 录屏神器" width="100%" />
+    <img src="docs/images/social-preview.png" alt="Kacha 咔嚓 — 跨平台原生截图 · 贴图 · 离线 OCR · AI 识别 · 录屏神器" width="100%" />
   </a>
 
   <br />
   <br />
 
   <h1>Kacha（咔嚓）</h1>
-  <p><strong>仅 4.2 MB 的原生 macOS 开源截图、贴图、离线 OCR、零会员墙 AI Pro 套件与专业录屏工具 —— 站在 PixPin、Snipaste、CleanShot X 与 Shottr 的肩膀上优化创造。</strong></p>
+  <p><strong>轻量原生、完全开源的跨平台截图、贴图、离线 OCR、多模态 AI 工作台与专业录屏工具 —— 原生支持 macOS（Apple Silicon M 系列 &amp; Intel 芯片）与 Windows 10/11。</strong></p>
 
   <p>
     <a href="README.md">English</a> · <strong>简体中文</strong>
@@ -17,119 +17,159 @@
     <a href="https://github.com/reddaylight/kacha/releases"><img src="https://img.shields.io/github/v/release/reddaylight/kacha?style=flat-square&color=6366f1&label=Release" alt="Release" /></a>
     <a href="https://github.com/reddaylight/kacha/releases"><img src="https://img.shields.io/github/downloads/reddaylight/kacha/total?style=flat-square&color=10b981&label=Downloads" alt="Downloads" /></a>
     <a href="https://github.com/reddaylight/kacha/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/reddaylight/kacha/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
-    <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20(Native%20Swift)-06b6d4?style=flat-square" alt="macOS 14+ Native Swift" />
-    <img src="https://img.shields.io/badge/3rd--party%20deps-0-8b5cf6?style=flat-square" alt="零第三方依赖" />
+    <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-06b6d4?style=flat-square" alt="macOS Apple Silicon & Intel" />
+    <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-0ea5e9?style=flat-square" alt="Windows 10/11 x64" />
     <img src="https://img.shields.io/badge/license-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 
   <p>
-    <a href="#快速安装"><strong>一键安装</strong></a> ·
-    <a href="#功能全景对比"><strong>vs PixPin Pro</strong></a> ·
-    <a href="#创新亮点"><strong>超越 PixPin 的创新</strong></a> ·
+    <a href="#快速安装"><strong>快速下载</strong></a> ·
+    <a href="#核心功能与使用场景"><strong>功能场景</strong></a> ·
+    <a href="#ai-引擎配置"><strong>BYOK / 本地 Ollama</strong></a> ·
     <a href="#默认快捷键"><strong>快捷键</strong></a> ·
-    <a href="#从源码构建"><strong>源码构建</strong></a>
+    <a href="#跨平台双原生架构"><strong>技术架构</strong></a>
   </p>
 </div>
 
 ---
 
-## 功能全景对比
+## 核心功能与使用场景
 
-**PixPin** 非常好用，但最提效的高级功能（AI 翻译与就地替换、文档/表格/公式识别、智能擦除、键鼠轨迹/摄像头画中画录屏、中段裁剪、PDF 导出、配置同步）都属于闭源 Pro 收费会员，且部分录屏增强在 macOS 上并不提供。
+**Kacha（咔嚓）** 针对 **macOS（Apple Silicon & Intel）** 与 **Windows 10/11（x64）** 分别采用系统原生框架打造，无会员收费墙、无后台遥测、默认本地优先，覆盖日常办公、研发调试、外文阅读、科研写作与教程录制全流程：
 
-**Kacha（咔嚓）** 以 100% 原生 Swift 从零重写，**零第三方重型依赖、无会员墙、无云端绑定**，完整涵盖 PixPin 免费版 + Pro 收费版核心功能，并加入多项开发者与创作者高频刚需创新：
+### 1. 日常截屏标注与智能去杂物
+- **智能窗口吸附与高分矢量标注**：鼠标悬停自动吸附任意应用窗口，方向键支持 1px 精细微调；选区内直接绘制圆角矩形、椭圆、箭头、直线、画笔、荧光笔、递增序号气泡（`1`、`2`、`3`）、行内文字、马赛克与高斯模糊，完整支持撤销/重做与二次拖动。
+- **本地内容感知智能擦除**：涂抹文字、日期、角标或水印，通过纯本地边界传播 + 谐波扩散修补算法自动重建平滑背景，无需上传云端。
+- **多格式无损导出**：一键复制到剪贴板、自动落盘保存，或导出为 **PNG / JPEG / WebP / 无损高分 PDF**。
 
-| 功能模块 | PixPin 免费版 | PixPin Pro 收费版 | **Kacha 开源版** |
-| :--- | :---: | :---: | :--- |
-| 智能窗口吸附 + 全套矢量标注（矩形/椭圆/箭头/序号/文字/马赛克/模糊） | ✅ | ✅ | ✅ 原生 Retina 渲染 + 撤销/重做 + 拖拽移动 + 1px 微调 |
-| 浮动贴图 Pin（置顶/缩放/透明度/旋转翻转/鼠标穿透/剪贴板文字转贴图） | ✅ | ✅ | ✅ 完整支持 + **贴图内直接就地替换译文** |
-| 滚动长截图（纵向/横向自动拼接） | ✅ | ✅ | ✅ 实时动态拼接预览 + 自动忽略吸顶导航栏 |
-| 离线 OCR &amp; 二维码/工业条码识别 | 基础 | 条码 Pro | ✅ Apple Vision 全本地离线高精度 OCR + 条码识别 |
-| **截图 AI 翻译（原图对照 + 就地替换译文）** | ❌ | 💰 收费 | ✅ **免费开源（BYOK / 本地 Ollama）**，自动采样底色无缝替换 |
-| **文档转 Markdown / Word (`.doc`)** | ❌ | 💰 收费 | ✅ **免费开源** |
-| **表格识别（CSV / Excel TSV / Markdown）** | ❌ | 💰 收费 | ✅ **免费开源**，可视化表格预览 + 一键直粘 Excel |
-| **LaTeX 数学公式识别** | ❌ | 💰 收费 | ✅ **免费开源** |
-| **智能擦除（去文字/水印自动修补背景）** | ❌ | 💰 收费 | ✅ **全本地内容感知谐波修补引擎**，无需上传云端 |
-| **高分 PDF 导出 &amp; 多端配置云同步** | ❌ | 💰 收费 | ✅ 原生无损 PDF + 本地/Git 目录、iCloud Drive、WebDAV 开放同步 |
-| **录屏增强（按键 HUD、鼠标点击波纹、摄像头画中画）** | ❌ | 💰 Win 专属收费 | ✅ **macOS 原生硬件加速支持！** |
-| **录屏双向裁剪 + 中段剪切 + 倍速 + GIF/WebP/APNG/MP4** | 基础 | 💰 收费 | ✅ 完整中段删减裁剪 + 双通道调色板高清 GIF &amp; 原生 WebP/APNG |
-| **🚀 创新：一键隐私自动打码** | ❌ | ❌ | ✅ 自动检测并遮挡 API Key / JWT / 邮箱 / 手机号 / IP / 身份证 / 银行卡(Luhn 校验) |
-| **🚀 创新：问截图 AI 副驾驶 (Copilot)** | ❌ | ❌ | ✅ 截取报错/代码/图表直接多轮对话提问与总结 |
-| **🚀 创新：CleanShot 风格美化套壳** | ❌ | ❌ | ✅ 7 套渐变/极简背景、画幅比例、macOS 标题栏、圆角阴影与水印 |
-| **🚀 创新：开发者吸色器 (OKLCH / Tailwind)** | 仅 HEX | 仅 HEX | ✅ 放大镜实时换算 HEX / RGB / HSL / **OKLCH** / **Tailwind 色号** / SwiftUI |
-| **🚀 创新：两张贴图视觉 Diff 对比** | ❌ | ❌ | ✅ 分屏拉杆、像素差异热力图、半透明叠影三模式对比 |
-| **🚀 创新：历史库自动 OCR 全文检索** | ❌ | ❌ | ✅ 后台离线建立 OCR 索引，搜字秒找历史截图 |
+### 2. 多任务参考、对照与屏幕贴图
+- **万物皆可置顶贴图 (Pin)**：支持将截图、剪贴板图片甚至剪贴板纯文本卡片置顶悬浮于所有桌面之上。
+- **丝滑贴图操控**：滚轮无级缩放、`⌥`/`Alt` + 滚轮调节不透明度、双击折叠为角落缩略图、90° 旋转、水平镜像、灰度对照，以及**鼠标穿透模式**（参考描图/对齐设计稿神器）。
+- **两张贴图视觉 Diff 对比**：右键任意贴图即可与另一张贴图开启**分屏拉杆**、**像素差异热力图**与**半透明叠影**对比，前端还原设计稿与 UI 回归验收一步到位。
+
+### 3. 外文资料阅读、表格整理与科研公式提取
+- **零配置本地离线 OCR & 条码扫描**：macOS 调用系统 **Apple Vision**、Windows 调用系统 **Windows.Media.Ocr (WinRT)**，离线秒级提取中/英/日/韩文字，并支持二维码与工业条码识别。
+- **截图 AI 翻译与就地译文替换**：自动提取文字框并采样周边底色，将译文直接无缝替换渲染到原图或悬浮贴图上，支持一键切换原图与译文。
+- **结构化文档 / 表格 / 公式识别**：
+  - 截取论文、PPT 或网页文档，直接重构为 **Markdown** 或可编辑 **Word (`.doc`)**。
+  - 截取财务/数据表格，可视化预览行列并一键复制 **Excel / Numbers (TSV)**、导出 **CSV** 或 **Markdown 表格**。
+  - 截取复杂数学公式，精准识别为标准 **LaTeX** 代码。
+- **问截图 AI 副驾驶**：框选报错日志、代码片段、统计图表或设计稿，直接在截图旁开展多轮问答、排错与要点总结。
+
+### 4. 发图隐私保护与一键美化输出
+- **一键隐私自动打码**：发终端日志、后台数据或聊天截图到群聊/博客前，点击「隐私打码」即可本地自动识别 API Key（`sk-`、`AIza`、`ghp_`、`AKIA`）、JWT、邮箱、手机号、IPv4、18 位身份证、通过 Luhn 校验的银行卡号及自定义正则，精准覆盖马赛克/模糊/纯色条。
+- **智能美化套壳工作室**：内置 7 套高颜值渐变/极简预设，支持自适应与 `16:9` / `4:3` / `1:1` / `3:2` 社媒博客画幅、深/浅色窗口标题栏与毛玻璃微光描边、环境投影和自定义水印。
+
+### 5. 长文归档与软件操作教程录制
+- **实时滚动长截图**：穿透式选区边框不拦截滚轮事件，自然滚动网页、聊天记录或长表格即可实时拼接纵向/横向长图，自动忽略吸顶导航栏。
+- **演示级区域录屏**：录制时支持实时叠加**键盘按键 HUD**、**鼠标左右键点击波纹**，以及可自由拖拽的圆形**摄像头画中画**（macOS）。
+- **双向 + 中段删减裁剪工作台**：录后不仅可裁剪首尾，还支持**剪除中间失误或停顿片段**、调节 `0.5x–3x` 倍速，导出高清 **GIF / 动态 WebP / APNG / H.264 MP4**。
+
+### 6. 开发者效率套件与多设备配置同步
+- **像素放大镜与开发者吸色器**：选区前按 `Tab` 实时切换 `HEX` / `RGB` / `HSL` / **`OKLCH`** / **最近似 `Tailwind` 色号** / `SwiftUI Color`，按 `C` 键秒复制。
+- **OCR 全文检索历史库**：每次截图后台自动离线建立文字索引，搜任意关键词秒找历史旧图。
+- **开放式 Mac ↔ Windows 配置同步**：通过**本地/Git/OneDrive 目录**、**iCloud Drive** 或 **WebDAV** 在多台电脑间同步偏好与规则（默认自动剥离 API Key 以确保安全）。
 
 ---
 
 ## 快速安装
 
-### 方式一：macOS 小白一键安装（强烈推荐，彻底避免「已损坏 / 无法验证开发者」拦截）
+### 🍎 macOS（Apple Silicon M1–M4 & Intel 全芯片 · macOS 14+）
 
-打开 Mac「终端 (Terminal)」，复制粘贴以下一行命令并回车，装完自动启动：
-
+**方式一：小白一键安装（强烈推荐，自动识别本机芯片并清除未公证拦截）**
+打开 Mac「终端 (Terminal)」，复制粘贴以下一行命令并回车：
 ```bash
 curl -fsSL https://raw.githubusercontent.com/reddaylight/kacha/main/scripts/install-mac.sh | bash
 ```
 
-### 方式二：手动下载 `.dmg` 安装
+**方式二：手动下载 `.dmg` 安装包**
+前往 **[GitHub Releases](https://github.com/reddaylight/kacha/releases)** 选择对应版本：
 
-1. 前往 **[GitHub Releases](https://github.com/reddaylight/kacha/releases)** 下载 `Kacha-*-arm64.dmg`，将 `Kacha.app` 拖入「应用程序」。
-2. 开源项目无付费苹果开发者公证，如首次打开弹出「无法验证开发者 / 已损坏」，在终端执行一次：
-   ```bash
-   xattr -cr /Applications/Kacha.app
-   ```
-3. 启动后图标常驻顶部菜单栏，首次截屏（默认 `⌘⇧A`）请在「系统设置 → 隐私与安全性 → 屏幕录制」中勾选 **Kacha**。
+| 安装包 | 适用芯片 | 说明 |
+| :--- | :--- | :--- |
+| **`Kacha-x.y.z-arm64.dmg`** | Apple Silicon (M1/M2/M3/M4) | 原生精简 `arm64` 版（DMG 仅约 2.5 MB） |
+| **`Kacha-x.y.z-x64.dmg`** | Intel Mac (`x86_64`) | 原生 Intel 芯片版 |
+| **`Kacha-x.y.z-universal.dmg`** | Apple Silicon + Intel 通用 | 不确定芯片可直接选此版本 |
 
-> 可选安装 `brew install ffmpeg` 以启用双通道调色板超清 GIF 编码（不安装也可通过系统原生 `AVFoundation` + `ImageIO` 正常导出 GIF / WebP / APNG / MP4）。
+> 开源软件无付费苹果开发者公证，如首次打开提示「无法验证开发者 / 已损坏」，在终端执行一次：
+> `xattr -cr /Applications/Kacha.app`
+> 启动后常驻顶部菜单栏，首次截屏（`⌘⇧A`）请在「系统设置 → 隐私与安全性 → 屏幕录制」中勾选 **Kacha**。
+
+### 🪟 Windows 10 / 11（64 位 x64）
+
+前往 **[GitHub Releases](https://github.com/reddaylight/kacha/releases)** 下载：
+
+| 安装包 | 推荐度 | 说明 |
+| :--- | :--- | :--- |
+| **`Kacha-x.y.z-win-x64-setup.exe`** | **强烈推荐** | 标准安装版，自带开始菜单快捷方式、可选开机自启与完整卸载 |
+| `Kacha-x.y.z-win-x64-portable.exe` | 便携免装 | 单文件绿色版，双击即用 |
+| `Kacha-x.y.z-win-x64.zip` | 压缩包 | 解压运行 `Kacha.exe` |
+
+> 若首次运行弹出蓝色 **Windows SmartScreen** 提示（开源项目未购商业签名证书的正常提示），点击 **「更多信息 (More info)」 → 「仍要运行 (Run anyway)」** 即可正常运行。每个版本均附带 `SHA256SUMS.txt` 校验文件。
 
 ---
 
-## 创新亮点
+## AI 引擎配置
 
-### 1. 零会员墙 AI 引擎（支持自带 Key 与本地离线 Ollama）
-打开顶部菜单栏 **Kacha → 偏好设置 (`⌘,`) → AI 引擎 (Pro)**：
-- 支持 **OpenAI 兼容协议**（GPT-4o / DeepSeek / 通义千问 Qwen-VL / 硅基流动 / OpenRouter / LM Studio）
-- 支持 **Google Gemini** 原生接口
-- 支持 **Anthropic Claude** 原生接口
-- 支持 **本地 Ollama** 视觉模型（如 `ollama pull qwen2.5vl:7b`，断网也能用全部 AI Pro 功能！）
-
-### 2. 发图前一键隐私打码
-发终端日志、后台数据或代码截图前，点击浮动工具栏「隐私打码」，本地瞬间识别并遮盖敏感密钥、Token、手机号、邮箱与银行卡号。
+Kacha 不设会员订阅，也不经由第三方服务器中转截图。在 **偏好设置 → AI 引擎** 中填入你自己的 API Key 或使用本地模型即可启用全部 AI 功能：
+- **OpenAI 兼容协议**：GPT-4o、DeepSeek、通义千问 Qwen-VL (DashScope)、硅基流动、OpenRouter、LM Studio
+- **Google Gemini**：原生多模态接口
+- **Anthropic Claude**：原生视觉模型接口
+- **本地 Ollama**：运行 `ollama pull qwen2.5vl:7b`，完全离线零费用运行翻译、表格、公式、文档识别与 AI 副驾驶
 
 ---
 
 ## 默认快捷键
 
-| 功能 | 默认快捷键 |
-| :--- | :---: |
-| 截屏与标注（选区前按 `C` 复制色值、`Tab` 切换颜色格式） | `⌘ ⇧ A` |
-| 贴图剪贴板（支持图片与纯文本卡片） | `⌘ ⇧ P` |
-| 滚动长截图 | `⌘ ⇧ L` |
-| 区域录屏 / GIF / WebP / MP4 | `⌘ ⇧ R` |
-| 快捷离线 OCR / 条码识别 | `⌘ ⇧ O` |
-| 显示 / 隐藏全部贴图 | `⌥ ⇧ H` |
+| 功能 | macOS | Windows |
+| :--- | :---: | :---: |
+| 截屏与标注（选区前 `C` 复制色值、`Tab` 切换色值格式） | `⌘ ⇧ A` | `Ctrl + Shift + A` |
+| 贴图剪贴板（支持图片与纯文本卡片） | `⌘ ⇧ P` | `Ctrl + Shift + P` |
+| 滚动长截图 | `⌘ ⇧ L` | `Ctrl + Shift + L` |
+| 区域录屏（GIF / WebP / MP4） | `⌘ ⇧ R` | `Ctrl + Shift + R` |
+| 快捷离线 OCR | `⌘ ⇧ O` | `Ctrl + Shift + O` |
+| 显示 / 隐藏全部贴图 | `⌥ ⇧ H` | `Alt + Shift + H` |
+
+---
+
+## 跨平台双原生架构
+
+```mermaid
+flowchart TB
+    subgraph Mac["macOS 原生端 (Swift · Apple Silicon + Intel 通用)"]
+        MCore["KachaCore: Apple Vision OCR · 隐私自动打码 · 本地智能擦除 · 长图拼接 · 渲染引擎 · 开发者吸色 · BYOK AI"]
+        MApp["KachaApp: AppKit/SwiftUI · ScreenCaptureKit · Carbon 热键 · 硬件录屏 · 键鼠 HUD · 摄像头画中画"]
+        MApp --> MCore
+    end
+
+    subgraph Win["Windows 原生端 (.NET 8 · x64)"]
+        WCore["Kacha.Core: WinRT 离线 OCR · 隐私自动打码 · 本地智能擦除 · 长图拼接 · 渲染引擎 · 开发者吸色 · BYOK AI"]
+        WApp["Kacha.App: WinForms/GDI+ · DWM 窗口吸附 · Win32 热键 · 全局键鼠钩子 HUD · GIF/MP4 剪辑台"]
+        WApp --> WCore
+    end
+
+    Sync["互通配置 kacha-config.json (本地/Git 目录 · iCloud · WebDAV)"]
+    MCore <--> Sync
+    WCore <--> Sync
+```
 
 ---
 
 ## 从源码构建
 
-环境要求：**macOS 14.0+**、**Swift 5.10+ / Xcode**。
-
+### macOS（支持 Apple Silicon / Intel / Universal）
 ```bash
-git clone https://github.com/reddaylight/kacha.git
-cd kacha
-
-# 运行单元测试
 swift test
+./scripts/build-app.sh release universal   # 可选 arm64 / x86_64 / universal
+./scripts/package-release.sh 0.2.0 all
+```
 
-# 编译并启动 Release 版 Kacha.app (~4.2 MB)
-./scripts/run-app.sh
-
-# 打包 Release DMG + ZIP + SHA256SUMS.txt
-./scripts/package-release.sh 0.1.0
+### Windows (x64)
+```powershell
+dotnet test windows/Kacha.Core.Tests/Kacha.Core.Tests.csproj -c Release
+dotnet publish windows/Kacha.App/Kacha.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o windows/publish-win-x64
 ```
 
 ## 开源协议
 
-基于 [MIT License](LICENSE) 开源。欢迎 Star、提 Issue 与 PR！
+本项目基于 [MIT License](LICENSE) 开源。欢迎 Star、提 Issue 与 PR！

@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// All PixPin Pro AI Capabilities + Kacha Copilot Innovations:
+/// Kacha Multimodal AI Pro Capabilities & Screenshot Copilot:
 /// 1. Screenshot AI Translate (side-by-side + in-place bounding-box replacement)
 /// 2. Document Recognition -> Markdown & Word-ready HTML
 /// 3. Table Recognition -> CSV / TSV (Excel-ready) / Markdown Table

@@ -318,7 +318,7 @@ public enum ImageRenderer {
         return ciContext.createCGImage(output, from: CGRect(x: 0, y: 0, width: image.width, height: image.height))
     }
 
-    /// PixPin Pro Signature Feature: In-place translated text replacement directly onto the screenshot!
+    /// In-place translated text replacement directly onto the screenshot.
     public static func renderInPlaceTranslation(
         base: CGImage,
         translation: TranslationResult
@@ -400,7 +400,7 @@ public enum ImageRenderer {
         return ctx.makeImage() ?? base
     }
 
-    /// CleanShot X / Xnapper-inspired instant screenshot beautification!
+    /// Instant screenshot beautification with gradients, rounded frames, and ambient shadows.
     public static func renderBeautified(image: CGImage, style: BeautifyStyle) -> CGImage {
         let srcW = CGFloat(image.width)
         let srcH = CGFloat(image.height)

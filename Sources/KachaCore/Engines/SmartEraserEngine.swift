@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// PixPin Pro-level local Content-Aware Smart Eraser (智能擦除).
+/// Local Content-Aware Smart Eraser (智能擦除).
 /// Removes text, watermarks, UI artifacts, or clutter along user strokes/rects and reconstructs
 /// the underlying background via Fast Inward Boundary Diffusion + Successive Over-Relaxation (SOR)
 /// Harmonic Inpainting — 100% local, zero cloud latency, zero external models required.

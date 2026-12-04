@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import KachaCore
 
-/// CleanShot X / Xnapper-inspired Instant Screenshot Beautification Studio.
+/// Instant Screenshot Beautification Studio.
 public final class BeautifyEditorWindowController {
     private var window: NSWindow?
 

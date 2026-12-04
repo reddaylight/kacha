@@ -382,7 +382,7 @@ private final class CaptureOverlayCanvasView: NSView, NSTextFieldDelegate {
         cursorPoint = pt
         commitActiveTextField()
 
-        // Double click inside selection copies immediately (PixPin classic shortcut)
+        // Double click inside selection copies immediately
         if event.clickCount == 2, let sel = selectionRect, sel.contains(pt), toolbarState.activeTool == .select {
             if let img = renderFinalImage() {
                 onComplete(.copy(img, document.items))
@@ -606,7 +606,7 @@ private final class CaptureOverlayCanvasView: NSView, NSTextFieldDelegate {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        // PixPin ergonomics: right click resets selection if one exists, else cancels capture
+        // Right click resets selection if one exists, else cancels capture
         if selectionRect != nil {
             selectionRect = nil
             document.clear()

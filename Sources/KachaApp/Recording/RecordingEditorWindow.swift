@@ -4,9 +4,9 @@ import AVKit
 import AVFoundation
 import KachaCore
 
-/// PixPin Pro Post-Recording Editor:
+/// Kacha Post-Recording Editor:
 /// - Live AVPlayer preview
-/// - Dual-handle start/end trim + OPTIONAL Middle-Segment Cut (PixPin Pro exclusive!)
+/// - Dual-handle start/end trim + optional Middle-Segment Cut
 /// - Speed multiplier (0.5x – 4x)
 /// - Export high-quality Palette GIF (ffmpeg / native fallback), Animated WebP, APNG, or MP4!
 public final class RecordingEditorWindowController {

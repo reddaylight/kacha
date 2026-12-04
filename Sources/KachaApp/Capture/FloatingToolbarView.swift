@@ -92,7 +92,7 @@ public struct FloatingToolbarView: View {
             .padding(.vertical, 5)
             .background(toolbarGlassBackground)
 
-            // Row 2: PixPin Core + Pro AI + Innovations + Outputs
+            // Row 2: AI Pro, Privacy, Beautify, Long Scroll, Record & Outputs
             HStack(spacing: 5) {
                 pillButton(
                     icon: state.isRedactingPrivacy ? "hourglass" : "shield.lefthalf.filled",
@@ -107,7 +107,7 @@ public struct FloatingToolbarView: View {
                     icon: "sparkles.rectangle.stack",
                     label: "美化套壳",
                     tint: .purple,
-                    help: "CleanShot 风格渐变背景、圆角阴影与窗口标题栏美化"
+                    help: "一键渐变背景、圆角阴影与窗口标题栏美化套壳"
                 ) {
                     state.onBeautify?()
                 }
@@ -118,7 +118,7 @@ public struct FloatingToolbarView: View {
                     state.onOCR?()
                 }
 
-                pillButton(icon: "globe", label: "AI 翻译", tint: .blue, help: "PixPin Pro 同款：原文对照 + 截图内就地替换译文") {
+                pillButton(icon: "globe", label: "AI 翻译", tint: .blue, help: "原文对照 + 截图内自动采色就地替换译文") {
                     state.onProAI?(.translate)
                 }
 

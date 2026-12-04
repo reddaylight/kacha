@@ -16,7 +16,7 @@ public enum ConfigSyncError: Error, LocalizedError {
     }
 }
 
-/// Open, vendor-free config synchronization (PixPin Pro feature, without proprietary cloud lock-in).
+/// Open, vendor-free multi-device config synchronization without cloud lock-in.
 /// Supports local/Git/Dropbox/Syncthing folders, macOS iCloud Drive, and WebDAV (Nutstore/Nextcloud).
 public final class ConfigSyncEngine {
     public static let shared = ConfigSyncEngine()

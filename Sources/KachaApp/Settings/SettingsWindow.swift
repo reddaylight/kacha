@@ -127,7 +127,7 @@ private struct GeneralSettingsTab: View {
     }
 }
 
-// MARK: - Tab 2: BYOK AI Engine (All PixPin Pro AI features free via your own key or local Ollama!)
+// MARK: - Tab 2: BYOK AI Engine (Free via your own API key or local Ollama)
 
 private struct AISettingsTab: View {
     @ObservedObject var store: ConfigStore
@@ -289,7 +289,7 @@ private struct RecordingSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("录屏增强 (PixPin Pro 特性，macOS 原生支持)") {
+            Section("录屏演示增强（原生硬件加速）") {
                 Toggle("实时显示键盘按键 HUD 悬浮提示", isOn: $store.config.recording.showKeystrokeHUD)
                 Toggle("实时显示鼠标左/右键点击波纹动画", isOn: $store.config.recording.showMouseClicks)
                 Toggle("默认开启圆形摄像头画中画 (可自由拖拽)", isOn: $store.config.recording.showWebcamPiP)
@@ -360,7 +360,7 @@ private struct PrivacySettingsTab: View {
     }
 }
 
-// MARK: - Tab 5: Open Vendor-Free Config Sync (PixPin Pro!)
+// MARK: - Tab 5: Open Vendor-Free Config Sync
 
 private struct SyncSettingsTab: View {
     @ObservedObject var store: ConfigStore

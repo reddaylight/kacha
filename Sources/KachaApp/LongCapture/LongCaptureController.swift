@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import KachaCore
 
-/// Interactive Scrolling Long Screenshot Controller (PixPin Long Capture).
+/// Interactive Scrolling Long Screenshot Controller.
 /// Places a click-through border around the selected screen rect so the user can freely scroll
 /// the target app while frames are captured and seamlessly stitched in real time.
 @MainActor

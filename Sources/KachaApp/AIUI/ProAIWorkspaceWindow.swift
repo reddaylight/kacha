@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import KachaCore
 
-/// Unified PixPin Pro AI Workspace + Kacha Ask-Screenshot Copilot.
+/// Unified Multimodal AI Workspace & Ask-Screenshot Copilot.
 public final class ProAIWorkspaceWindowController {
     private var window: NSWindow?
 

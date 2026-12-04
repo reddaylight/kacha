@@ -312,7 +312,7 @@ public final class PinWindowController: NSObject {
         aiRoot.submenu = aiMenu
         menu.addItem(aiRoot)
 
-        menu.addItem(makeItem("CleanShot 风格美化套壳") {
+        menu.addItem(makeItem("智能美化套壳") {
             self.actionDelegate?.pinDidRequestBeautify(self.currentImage)
         })
 

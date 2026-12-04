@@ -7,22 +7,47 @@ on:
     branches: [main]
 
 jobs:
-  build-and-test:
-    name: macOS Build & Test (Apple Silicon)
+  macos:
+    name: macOS Build & Test (Apple Silicon + Intel)
     runs-on: macos-15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Show Swift version
-        run: swift --version
-
-      - name: Run unit tests
+      - name: Run KachaCore unit tests
         run: swift test --filter "KachaCoreTests/(testColorInspectorConversionsAndTailwindMatching|testPrivacyRedactorDetectsSecretsAndValidatesLuhn|testSmartEraserReconstructsSolidBackgroundCleanly|testLongScreenshotStitcherStitchesOverlappingFrames|testRendererBeautifyDiffAndExports|testProAIParsersAndConfigSyncRoundTrip)"
 
-      - name: Build and package Kacha.app (Release)
+      - name: Build Universal macOS Kacha.app (arm64 + x86_64)
         run: |
           chmod +x scripts/build-app.sh scripts/package-release.sh scripts/install-mac.sh
-          ./scripts/build-app.sh release
+          ./scripts/build-app.sh release universal 0.2.0 dist/Kacha.app
+          lipo -info dist/Kacha.app/Contents/MacOS/Kacha
           ls -lh dist/Kacha.app/Contents/MacOS/Kacha dist/Kacha.app/Contents/Resources/AppIcon.icns
+
+  windows:
+    name: Windows Build & Test (x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run Windows Kacha.Core xUnit tests
+        run: dotnet test windows/Kacha.Core.Tests/Kacha.Core.Tests.csproj -c Release --verbosity normal
+
+      - name: Publish Windows x64 Portable Single-File Binary
+        run: |
+          dotnet publish windows/Kacha.App/Kacha.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o windows/publish-win-x64
+          dir windows\publish-win-x64\Kacha.exe
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          iscc /DAppVersion=0.2.0 windows\installer\kacha-setup.iss
+          dir dist\release-win\

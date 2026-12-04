@@ -4,29 +4,62 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Kacha"
 DIST_DIR="$ROOT_DIR/dist"
-APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 BUILD_CONFIG="${1:-release}"
+TARGET_ARCH="${2:-$(uname -m)}" # arm64 | x86_64 | universal
+VERSION="${3:-0.2.0}"
+VERSION="${VERSION#v}"
 
-echo "==> Building Kacha ($BUILD_CONFIG)..."
+APP_BUNDLE="${4:-$DIST_DIR/$APP_NAME.app}"
+
 export CLANG_MODULE_CACHE_PATH="/tmp/kacha-clang-cache"
 mkdir -p "$CLANG_MODULE_CACHE_PATH" /tmp/kacha-swift-cache /tmp/kacha-spm-cache
 
-swift build \
-  -c "$BUILD_CONFIG" \
-  --disable-sandbox \
-  --cache-path /tmp/kacha-spm-cache \
-  -Xswiftc -module-cache-path -Xswiftc /tmp/kacha-swift-cache
+build_arch() {
+  local arch="$1"
+  echo "==> Building Kacha ($BUILD_CONFIG / $arch)..."
+  swift build \
+    -c "$BUILD_CONFIG" \
+    --arch "$arch" \
+    --scratch-path "$ROOT_DIR/.build-${arch}" \
+    --disable-sandbox \
+    --cache-path /tmp/kacha-spm-cache \
+    -Xswiftc -module-cache-path -Xswiftc /tmp/kacha-swift-cache
+}
 
-BIN_PATH="$ROOT_DIR/.build/$BUILD_CONFIG/KachaApp"
-if [[ ! -f "$BIN_PATH" ]]; then
-  BIN_PATH="$(find "$ROOT_DIR/.build" -type f -path "*/$BUILD_CONFIG/KachaApp" | head -n 1)"
-fi
+resolve_bin() {
+  local arch="$1"
+  local scratch="$ROOT_DIR/.build-${arch}"
+  local candidate="$scratch/${arch}-apple-macosx/${BUILD_CONFIG}/KachaApp"
+  if [[ -f "$candidate" ]]; then
+    echo "$candidate"
+    return
+  fi
+  candidate="$scratch/${BUILD_CONFIG}/KachaApp"
+  if [[ -f "$candidate" ]]; then
+    echo "$candidate"
+    return
+  fi
+  find "$scratch" -type f -name "KachaApp" -path "*/${BUILD_CONFIG}/*" | head -n 1
+}
 
-echo "==> Packaging $APP_BUNDLE..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
-cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/Kacha"
+
+if [[ "$TARGET_ARCH" == "universal" ]]; then
+  build_arch "arm64"
+  BIN_ARM64="$(resolve_bin arm64)"
+  build_arch "x86_64"
+  BIN_X64="$(resolve_bin x86_64)"
+  echo "==> Merging Universal2 binary (arm64 + x86_64)..."
+  lipo -create "$BIN_ARM64" "$BIN_X64" -output "$APP_BUNDLE/Contents/MacOS/Kacha"
+else
+  build_arch "$TARGET_ARCH"
+  BIN_PATH="$(resolve_bin "$TARGET_ARCH")"
+  cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/Kacha"
+fi
+
 chmod +x "$APP_BUNDLE/Contents/MacOS/Kacha"
+lipo -info "$APP_BUNDLE/Contents/MacOS/Kacha" || true
 
 # Generate crisp macOS app icon (.icns) directly using CoreGraphics + standard Apple ICNS container
 swift -module-cache-path /tmp/kacha-swift-cache -e '
@@ -64,7 +97,6 @@ for (chunkType, px) in entries {
     }
     ctx.restoreGState()
 
-    // Viewfinder corner brackets
     ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.92))
     ctx.setLineWidth(max(1.5, f * 0.048))
     ctx.setLineCap(.round)
@@ -81,7 +113,6 @@ for (chunkType, px) in entries {
         ctx.strokePath()
     }
 
-    // Center aperture lens ring
     let r = f * 0.15
     ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.96))
     ctx.fillEllipse(in: CGRect(x: f * 0.5 - r, y: f * 0.5 - r, width: r * 2, height: r * 2))
@@ -111,7 +142,7 @@ icns.append(body)
 try icns.write(to: URL(fileURLWithPath: icnsPath))
 ' "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 
-cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
+cat > "$APP_BUNDLE/Contents/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -133,9 +164,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>${VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
@@ -150,8 +181,6 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
 </plist>
 EOF
 
-# Ad-hoc sign so macOS remembers Screen Recording permissions consistently across launches
 codesign --force --deep --sign - "$APP_BUNDLE" 2>/dev/null || true
 
-echo "✅ Built successfully: $APP_BUNDLE"
-echo "   Run with: open \"$APP_BUNDLE\""
+echo "✅ Built successfully ($TARGET_ARCH): $APP_BUNDLE"

@@ -53,7 +53,7 @@ public enum ExportService {
         return data as Data
     }
 
-    /// PixPin Pro Feature: Lossless high-DPI single-page PDF export matching exact image dimensions.
+    /// Lossless high-DPI single-page PDF export matching exact image dimensions.
     public static func encodePDF(_ image: CGImage) throws -> Data {
         let data = NSMutableData()
         // Map 2x Retina pixels cleanly to logical points (72 DPI)

@@ -14,7 +14,7 @@ public struct StitchStepResult {
     public let confidence: Double
 }
 
-/// Real-time scrolling screenshot stitcher (PixPin Long Screenshot).
+/// Real-time scrolling screenshot stitcher (vertical & horizontal).
 /// Automatically ignores sticky headers/footers and finds exact overlap offsets via
 /// downscaled grayscale row-signature & normalized cross-correlation matching.
 public final class LongScreenshotStitcher {

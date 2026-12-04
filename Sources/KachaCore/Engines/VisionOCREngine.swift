@@ -183,7 +183,7 @@ public final class VisionOCREngine {
     }
 
     /// Samples the border ring around a normalized top-left text box to estimate background color and high-contrast text color
-    /// for seamless PixPin Pro-style in-place translation replacement.
+    /// for seamless in-place translation replacement.
     public static func sampleColorsForTextBox(
         in image: CGImage,
         normalizedBox: CGRect

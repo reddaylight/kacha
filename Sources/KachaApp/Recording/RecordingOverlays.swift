@@ -209,7 +209,7 @@ private final class RecordingEffectsCanvasView: NSView {
     }
 }
 
-// MARK: - 2. Circular Draggable Webcam Picture-in-Picture Overlay (PixPin Pro Feature!)
+// MARK: - 2. Circular Draggable Webcam Picture-in-Picture Overlay
 
 public final class WebcamPiPOverlayController {
     private var panel: NSPanel?
