@@ -1,0 +1,11 @@
+name: Feature Request
+description: Suggest an improvement or new feature for Kacha
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Feature Proposal
+      description: Describe the workflow, pain point, and ideal experience.
+    validations:
+      required: true

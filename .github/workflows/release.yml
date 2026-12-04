@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release-macos:
+    name: Build & Publish macOS Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Package Release DMG, ZIP & SHA256SUMS
+        run: |
+          chmod +x scripts/build-app.sh scripts/package-release.sh
+          ./scripts/package-release.sh "${{ steps.meta.outputs.version }}"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          cat > release_notes.md << 'EOF'
+          ## 🚀 新手零门槛安装指南 / Quick Install
+
+          ### 🍎 macOS (Apple Silicon M1/M2/M3/M4)
+
+          **方式一：一键安装（强烈推荐，自动安装到 `/Applications` 并清除未公证拦截）**
+          打开 Mac「终端 (Terminal)」，复制粘贴下面一行并回车：
+          ```bash
+          curl -fsSL https://raw.githubusercontent.com/reddaylight/kacha/main/scripts/install-mac.sh | bash
+          ```
+
+          **方式二：手动下载 `.dmg` / `.zip`**
+          - 下载 `Kacha-*-arm64.dmg` 拖入「应用程序」。
+          - 开源软件无付费苹果公证，如首次打开提示「无法验证开发者 / 已损坏」，在终端执行一次：
+            ```bash
+            xattr -cr /Applications/Kacha.app
+            ```
+          - 启动后图标常驻顶部菜单栏（默认快捷键 `⌘⇧A` 截屏）。首次截屏请在「系统设置 → 隐私与安全性 → 屏幕录制」中勾选 **Kacha**。
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/release/* --clobber
+          else
+            gh release create "$TAG" dist/release/* \
+              --title "Kacha ${TAG}" \
+              --notes-file release_notes.md
+          fi

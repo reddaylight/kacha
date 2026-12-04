@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    name: macOS Build & Test (Apple Silicon)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Run unit tests
+        run: swift test --filter "KachaCoreTests/(testColorInspectorConversionsAndTailwindMatching|testPrivacyRedactorDetectsSecretsAndValidatesLuhn|testSmartEraserReconstructsSolidBackgroundCleanly|testLongScreenshotStitcherStitchesOverlappingFrames|testRendererBeautifyDiffAndExports|testProAIParsersAndConfigSyncRoundTrip)"
+
+      - name: Build and package Kacha.app (Release)
+        run: |
+          chmod +x scripts/build-app.sh scripts/package-release.sh scripts/install-mac.sh
+          ./scripts/build-app.sh release
+          ls -lh dist/Kacha.app/Contents/MacOS/Kacha dist/Kacha.app/Contents/Resources/AppIcon.icns
