@@ -41,142 +41,170 @@ public struct FloatingToolbarView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 6) {
-            // Row 1: Annotation tools, smart erase (Pro), privacy auto-redact (Innovation), style picker
-            HStack(spacing: 4) {
+        VStack(spacing: 7) {
+            // Row 1: Precision Vector Annotation Tools + Smart Erase + Style Controls
+            HStack(spacing: 3) {
                 ForEach(primaryTools) { tool in
-                    toolButton(tool)
+                    ToolbarIconButton(
+                        symbol: tool.symbolName,
+                        helpText: tool.displayName,
+                        isSelected: state.activeTool == tool,
+                        accentTint: tool == .smartErase ? Color(hex: 0xC084FC) : nil
+                    ) {
+                        withAnimation(.spring(response: 0.22, dampingFraction: 0.78)) {
+                            state.activeTool = tool
+                        }
+                        state.onSelectTool?(tool)
+                    }
                 }
 
-                Divider().frame(height: 18).background(Color.white.opacity(0.2)).padding(.horizontal, 2)
+                glassDivider
 
-                // Undo / Redo
-                iconActionButton(symbol: "arrow.uturn.backward", help: "撤销 (⌘Z)", disabled: !state.canUndo) {
+                ToolbarIconButton(symbol: "arrow.uturn.backward", helpText: "撤销 (⌘Z)", isDisabled: !state.canUndo) {
                     state.onUndo?()
                 }
-                iconActionButton(symbol: "arrow.uturn.forward", help: "重做 (⌘⇧Z)", disabled: !state.canRedo) {
+                ToolbarIconButton(symbol: "arrow.uturn.forward", helpText: "重做 (⌘⇧Z)", isDisabled: !state.canRedo) {
                     state.onRedo?()
                 }
 
-                Divider().frame(height: 18).background(Color.white.opacity(0.2)).padding(.horizontal, 2)
+                glassDivider
 
-                // Color dots
-                HStack(spacing: 4) {
+                // Tactile Color Swatches
+                HStack(spacing: 5) {
                     ForEach([RGBAColor.red, .orange, .yellow, .green, .blue, .purple, .white, .black], id: \.self) { color in
-                        Circle()
-                            .fill(Color(nsColor: color.nsColor))
-                            .frame(width: 14, height: 14)
-                            .overlay(
+                        let selected = state.activeColor == color
+                        Button {
+                            withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) {
+                                state.activeColor = color
+                            }
+                        } label: {
+                            ZStack {
+                                if selected {
+                                    Circle()
+                                        .stroke(Color.white.opacity(0.92), lineWidth: 1.8)
+                                        .frame(width: 18, height: 18)
+                                }
                                 Circle()
-                                    .stroke(state.activeColor == color ? Color.white : Color.white.opacity(0.3), lineWidth: state.activeColor == color ? 2 : 0.8)
-                            )
-                            .scaleEffect(state.activeColor == color ? 1.15 : 1.0)
-                            .onTapGesture { state.activeColor = color }
+                                    .fill(Color(nsColor: color.nsColor))
+                                    .frame(width: 13, height: 13)
+                                    .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 0.7))
+                            }
+                            .frame(width: 19, height: 19)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 3)
+                .padding(.horizontal, 4)
 
-                // Stroke size stepper pills
-                HStack(spacing: 3) {
+                // Stroke Size Dots
+                HStack(spacing: 4) {
                     ForEach([2.5, 4.5, 8.0], id: \.self) { w in
-                        Circle()
-                            .fill(abs(state.strokeWidth - w) < 0.6 ? Color.accentColor : Color.white.opacity(0.45))
-                            .frame(width: CGFloat(w + 4), height: CGFloat(w + 4))
-                            .frame(width: 16, height: 16)
-                            .contentShape(Rectangle())
-                            .onTapGesture { state.strokeWidth = w }
+                        let active = abs(state.strokeWidth - w) < 0.6
+                        Button {
+                            withAnimation(.spring(response: 0.2, dampingFraction: 0.75)) {
+                                state.strokeWidth = w
+                            }
+                        } label: {
+                            Circle()
+                                .fill(active ? AnyShapeStyle(KachaTheme.pillAccentGradient) : AnyShapeStyle(Color.white.opacity(0.42)))
+                                .frame(width: CGFloat(w + 3.5), height: CGFloat(w + 3.5))
+                                .frame(width: 17, height: 17)
+                                .background(active ? Color.white.opacity(0.12) : Color.clear)
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("画笔粗细 \(Int(w))px")
+                    }
+                }
+
+                // Fill Toggle (for Rectangle / Ellipse)
+                if state.activeTool == .rectangle || state.activeTool == .ellipse {
+                    ToolbarIconButton(
+                        symbol: state.isFilled ? "square.inset.filled" : "square",
+                        helpText: state.isFilled ? "填充模式：已开启" : "填充模式：仅描边",
+                        isSelected: state.isFilled
+                    ) {
+                        state.isFilled.toggle()
                     }
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(toolbarGlassBackground)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(frostedBarBackground)
 
-            // Row 2: AI Pro, Privacy, Beautify, Long Scroll, Record & Outputs
+            // Row 2: Privacy, Beautifier, OCR, AI Suite, Long Scroll, Record, Pin & Output
             HStack(spacing: 5) {
-                pillButton(
+                ToolbarActionPill(
                     icon: state.isRedactingPrivacy ? "hourglass" : "shield.lefthalf.filled",
                     label: "隐私打码",
-                    tint: .orange,
-                    help: "自动检测并遮挡截图中的 API Key、邮箱、手机号、JWT、身份证、银行卡"
+                    tint: KachaTheme.brandAmber,
+                    helpText: "一键自动检测并遮挡 API Key、邮箱、手机号、JWT、身份证、银行卡"
                 ) {
                     state.onAutoPrivacyRedact?()
                 }
 
-                pillButton(
+                ToolbarActionPill(
                     icon: "sparkles.rectangle.stack",
                     label: "美化套壳",
-                    tint: .purple,
-                    help: "一键渐变背景、圆角阴影与窗口标题栏美化套壳"
+                    tint: Color(hex: 0xC084FC),
+                    helpText: "一键渐变背景、圆角阴影与窗口标题栏美化套壳"
                 ) {
                     state.onBeautify?()
                 }
 
-                Divider().frame(height: 18).background(Color.white.opacity(0.2))
+                glassDivider
 
-                pillButton(icon: "text.viewfinder", label: "OCR", tint: .cyan, help: "本地离线高精度 OCR 与二维码/工业条码识别") {
+                ToolbarActionPill(icon: "text.viewfinder", label: "OCR", tint: KachaTheme.brandCyan, helpText: "本地离线高精度 OCR 与二维码/工业条码识别") {
                     state.onOCR?()
                 }
 
-                pillButton(icon: "globe", label: "AI 翻译", tint: .blue, help: "原文对照 + 截图内自动采色就地替换译文") {
+                ToolbarActionPill(icon: "globe", label: "AI 翻译", tint: Color(hex: 0x60A5FA), helpText: "原文对照 + 截图内自动采色就地替换译文") {
                     state.onProAI?(.translate)
                 }
 
                 Menu {
-                    Button {
-                        state.onProAI?(.documentMarkdown)
-                    } label: {
-                        Label("文档转 Markdown / Word (Pro)", systemImage: "doc.richtext")
+                    Button { state.onProAI?(.documentMarkdown) } label: {
+                        Label("文档转 Markdown / Word", systemImage: "doc.richtext")
                     }
-                    Button {
-                        state.onProAI?(.tableCSV)
-                    } label: {
-                        Label("表格识别导出 CSV / Excel (Pro)", systemImage: "tablecells")
+                    Button { state.onProAI?(.tableCSV) } label: {
+                        Label("表格识别导出 CSV / Excel", systemImage: "tablecells")
                     }
-                    Button {
-                        state.onProAI?(.formulaLaTeX)
-                    } label: {
-                        Label("数学公式识别 LaTeX (Pro)", systemImage: "function")
+                    Button { state.onProAI?(.formulaLaTeX) } label: {
+                        Label("数学公式识别 LaTeX", systemImage: "function")
                     }
                     Divider()
-                    Button {
-                        state.onProAI?(.askCopilot)
-                    } label: {
-                        Label("问截图 AI 副驾驶 (创新)", systemImage: "sparkles")
+                    Button { state.onProAI?(.askCopilot) } label: {
+                        Label("问截图 AI 副驾驶", systemImage: "sparkles")
                     }
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "wand.and.rays")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("AI Pro")
-                            .font(.system(size: 11.5, weight: .semibold))
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("AI 套件")
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     }
                     .foregroundColor(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(
-                        LinearGradient(
-                            colors: [Color(hex: 0x6366F1), Color(hex: 0x8B5CF6)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5.5)
+                    .background(KachaTheme.pillAccentGradient)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8))
+                    .shadow(color: KachaTheme.brandIndigo.opacity(0.45), radius: 6, y: 2)
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
 
-                Divider().frame(height: 18).background(Color.white.opacity(0.2))
+                glassDivider
 
-                pillButton(icon: "scroll", label: "长截图", tint: .mint, help: "进入滚动长截图拼接模式") {
+                ToolbarActionPill(icon: "scroll", label: "长截图", tint: Color(hex: 0x34D399), helpText: "进入实时滚动长截图拼接模式") {
                     state.onLongCapture?()
                 }
 
-                pillButton(icon: "record.circle", label: "录屏", tint: .red, help: "录制当前选区为 GIF / WebP / MP4（支持键鼠轨迹与双向裁剪）") {
+                ToolbarActionPill(icon: "record.circle", label: "录屏", tint: KachaTheme.brandRose, helpText: "录制当前选区为 GIF / WebP / MP4（支持键鼠轨迹与中段裁剪）") {
                     state.onStartRecording?()
                 }
 
-                pillButton(icon: "pin.fill", label: "贴图", tint: .yellow, help: "置顶贴图到桌面 (快捷键 P)") {
+                ToolbarActionPill(icon: "pin.fill", label: "贴图", tint: Color(hex: 0xFBBF24), helpText: "置顶贴图到桌面 (快捷键 P)") {
                     state.onPin?()
                 }
 
@@ -185,18 +213,20 @@ public struct FloatingToolbarView: View {
                     Button("保存为 JPEG") { state.onSave?(.jpeg) }
                     Button("保存为 WebP") { state.onSave?(.webp) }
                     Divider()
-                    Button("导出为高分 PDF (Pro)") { state.onSave?(.pdf) }
+                    Button("导出为高分 PDF") { state.onSave?(.pdf) }
                 } label: {
                     Image(systemName: "square.and.arrow.down")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white)
-                        .frame(width: 26, height: 24)
+                        .foregroundColor(.white.opacity(0.92))
+                        .frame(width: 28, height: 26)
+                        .background(Color.white.opacity(0.08))
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 .help("导出截图 (PNG / JPEG / WebP / PDF)")
 
-                iconActionButton(symbol: "xmark", help: "取消 (Esc)", disabled: false) {
+                ToolbarIconButton(symbol: "xmark", helpText: "取消 (Esc)") {
                     state.onCancel?()
                 }
 
@@ -205,84 +235,125 @@ public struct FloatingToolbarView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 11.5, weight: .bold))
+                            .font(.system(size: 11, weight: .heavy))
                         Text("复制")
-                            .font(.system(size: 11.5, weight: .bold))
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
                     }
                     .foregroundColor(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.green.opacity(0.88))
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5.5)
+                    .background(
+                        LinearGradient(
+                            colors: [Color(hex: 0x10B981), Color(hex: 0x059669)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.white.opacity(0.25), lineWidth: 0.8))
+                    .shadow(color: Color(hex: 0x10B981).opacity(0.45), radius: 6, y: 2)
                 }
                 .buttonStyle(.plain)
                 .help("复制到剪贴板 (Return / ⌘C)")
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(toolbarGlassBackground)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(frostedBarBackground)
         }
-        .padding(4)
+        .padding(8)
     }
 
-    private func toolButton(_ tool: AnnotationToolKind) -> some View {
-        let isSelected = state.activeTool == tool
-        return Button {
-            state.activeTool = tool
-            state.onSelectTool?(tool)
-        } label: {
-            Image(systemName: tool.symbolName)
-                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                .foregroundColor(isSelected ? .white : (tool == .smartErase ? Color(hex: 0xC084FC) : .white.opacity(0.86)))
-                .frame(width: 26, height: 24)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(isSelected ? Color.accentColor : Color.clear)
-                )
-        }
-        .buttonStyle(.plain)
-        .help(tool.displayName)
+    private var glassDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.15))
+            .frame(width: 1, height: 18)
+            .padding(.horizontal, 3)
     }
 
-    private func iconActionButton(symbol: String, help: String, disabled: Bool, action: @escaping () -> Void) -> some View {
+    private var frostedBarBackground: some View {
+        ZStack {
+            VisualEffectGlass(material: .hudWindow, blendingMode: .withinWindow, cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color(nsColor: NSColor(calibratedRed: 0.06, green: 0.07, blue: 0.11, alpha: 0.82)))
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(KachaTheme.specularBorder, lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.48), radius: 20, y: 8)
+    }
+}
+
+private struct ToolbarIconButton: View {
+    let symbol: String
+    let helpText: String
+    var isSelected: Bool = false
+    var isDisabled: Bool = false
+    var accentTint: Color? = nil
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundColor(disabled ? .white.opacity(0.28) : .white.opacity(0.9))
-                .frame(width: 24, height: 24)
+                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                .foregroundColor(
+                    isDisabled ? .white.opacity(0.25)
+                    : (isSelected ? .white : (accentTint ?? .white.opacity(isHovering ? 1.0 : 0.86)))
+                )
+                .frame(width: 28, height: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(
+                            isSelected ? AnyShapeStyle(KachaTheme.pillAccentGradient)
+                            : AnyShapeStyle(isHovering && !isDisabled ? Color.white.opacity(0.14) : Color.clear)
+                        )
+                )
+                .shadow(color: isSelected ? KachaTheme.brandIndigo.opacity(0.45) : .clear, radius: 5, y: 1)
+                .scaleEffect(isHovering && !isDisabled ? 1.05 : 1.0)
+                .animation(.easeOut(duration: 0.12), value: isHovering)
         }
         .buttonStyle(.plain)
-        .disabled(disabled)
-        .help(help)
+        .disabled(isDisabled)
+        .onHover { isHovering = $0 }
+        .help(helpText)
     }
+}
 
-    private func pillButton(icon: String, label: String, tint: Color, help: String, action: @escaping () -> Void) -> some View {
+private struct ToolbarActionPill: View {
+    let icon: String
+    let label: String
+    let tint: Color
+    let helpText: String
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
+            HStack(spacing: 4.5) {
                 Image(systemName: icon)
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundColor(tint)
                 Text(label)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundColor(.white)
+                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(isHovering ? 1.0 : 0.92))
             }
-            .padding(.horizontal, 7)
-            .padding(.vertical, 5)
-            .background(Color.white.opacity(0.1))
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .padding(.horizontal, 8.5)
+            .padding(.vertical, 5.5)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(isHovering ? Color.white.opacity(0.16) : Color.white.opacity(0.08))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(isHovering ? tint.opacity(0.45) : Color.white.opacity(0.07), lineWidth: 0.8)
+                    )
+            )
+            .scaleEffect(isHovering ? 1.03 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: isHovering)
         }
         .buttonStyle(.plain)
-        .help(help)
-    }
-
-    private var toolbarGlassBackground: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color(nsColor: NSColor(calibratedRed: 0.09, green: 0.09, blue: 0.12, alpha: 0.92)))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.42), radius: 14, y: 4)
+        .onHover { isHovering = $0 }
+        .help(helpText)
     }
 }
 

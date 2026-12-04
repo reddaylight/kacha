@@ -142,20 +142,25 @@ public sealed class CaptureOverlayForm : Form
         _toolbarPanel.BringToFront();
     }
 
+    private readonly Dictionary<AnnotationToolKind, Button> _toolButtons = new();
+
     private Panel CreateFloatingToolbar()
     {
         var container = new Panel
         {
-            BackColor = Color.FromArgb(242, 22, 23, 30),
-            Size = new Size(880, 78),
-            Padding = new Padding(6)
+            BackColor = Color.FromArgb(244, 15, 17, 26),
+            Size = new Size(920, 82),
+            Padding = new Padding(8, 6, 8, 6)
         };
+        using (var regionPath = CreateRoundedPath(new RectangleF(0, 0, container.Width, container.Height), 12))
+            container.Region = new Region(regionPath);
 
         var row1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 34, BackColor = Color.Transparent, WrapContents = false };
         var row2 = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 34, BackColor = Color.Transparent, WrapContents = false };
 
         Button MakeBtn(string text, Color? bg, Action onClick)
         {
+            var baseBg = bg ?? Color.FromArgb(35, 38, 52);
             var b = new Button
             {
                 Text = text,
@@ -163,14 +168,27 @@ public sealed class CaptureOverlayForm : Form
                 Height = 28,
                 FlatStyle = FlatStyle.Flat,
                 ForeColor = Color.White,
-                BackColor = bg ?? Color.FromArgb(45, 47, 58),
+                BackColor = baseBg,
                 Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Margin = new Padding(2)
+                Margin = new Padding(2),
+                Cursor = Cursors.Hand
             };
-            b.FlatAppearance.BorderColor = Color.FromArgb(70, 74, 92);
+            b.FlatAppearance.BorderColor = Color.FromArgb(62, 67, 88);
             b.FlatAppearance.BorderSize = 1;
+            b.FlatAppearance.MouseOverBackColor = Color.FromArgb(Math.Min(255, baseBg.R + 24), Math.Min(255, baseBg.G + 24), Math.Min(255, baseBg.B + 32));
             b.Click += (_, _) => onClick();
             return b;
+        }
+
+        void RefreshToolHighlights()
+        {
+            foreach (var kv in _toolButtons)
+            {
+                bool active = kv.Key == _activeTool;
+                kv.Value.BackColor = active
+                    ? Color.FromArgb(99, 102, 241)
+                    : (kv.Key == AnnotationToolKind.SmartErase ? Color.FromArgb(109, 40, 217) : Color.FromArgb(35, 38, 52));
+            }
         }
 
         (string Label, AnnotationToolKind Tool)[] tools =
@@ -188,11 +206,15 @@ public sealed class CaptureOverlayForm : Form
             ("✨智能擦除", AnnotationToolKind.SmartErase)
         };
 
+        _toolButtons.Clear();
         foreach (var (lbl, tool) in tools)
         {
             var bg = tool == AnnotationToolKind.SmartErase ? Color.FromArgb(109, 40, 217) : (Color?)null;
-            row1.Controls.Add(MakeBtn(lbl, bg, () => { CommitInlineText(); _activeTool = tool; }));
+            var btn = MakeBtn(lbl, bg, () => { CommitInlineText(); _activeTool = tool; RefreshToolHighlights(); });
+            _toolButtons[tool] = btn;
+            row1.Controls.Add(btn);
         }
+        RefreshToolHighlights();
 
         row1.Controls.Add(MakeBtn("撤销", null, Undo));
         row1.Controls.Add(MakeBtn("重做", null, Redo));
@@ -592,19 +614,54 @@ public sealed class CaptureOverlayForm : Form
                 }
             }
 
-            using var pen = new Pen(Color.FromArgb(99, 102, 241), 2f);
-            g.DrawRectangle(pen, sel);
-            DrawPill(g, $"{sel.Width} × {sel.Height} px", new Point(sel.X, Math.Max(8, sel.Y - 28)));
+            // Luminous double-layered selection frame + 8 circular resize handles
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var glowPen = new Pen(Color.FromArgb(85, 99, 102, 241), 5f)) g.DrawRectangle(glowPen, sel);
+            using (var pen = new Pen(Color.FromArgb(245, 129, 140, 248), 1.8f)) g.DrawRectangle(pen, sel);
+            using (var innerPen = new Pen(Color.FromArgb(165, 255, 255, 255), 0.8f)) g.DrawRectangle(innerPen, sel.X + 1, sel.Y + 1, Math.Max(1, sel.Width - 2), Math.Max(1, sel.Height - 2));
+
+            if (_isSelecting && sel.Width >= 90 && sel.Height >= 90)
+            {
+                using var guidePen = new Pen(Color.FromArgb(55, 255, 255, 255), 1f) { DashStyle = DashStyle.Dash };
+                for (int i = 1; i <= 2; i++)
+                {
+                    int gx = sel.X + sel.Width * i / 3;
+                    int gy = sel.Y + sel.Height * i / 3;
+                    g.DrawLine(guidePen, gx, sel.Top, gx, sel.Bottom);
+                    g.DrawLine(guidePen, sel.Left, gy, sel.Right, gy);
+                }
+            }
+
+            Point[] handles =
+            {
+                new(sel.Left, sel.Top), new(sel.Left + sel.Width / 2, sel.Top), new(sel.Right, sel.Top),
+                new(sel.Right, sel.Top + sel.Height / 2), new(sel.Right, sel.Bottom),
+                new(sel.Left + sel.Width / 2, sel.Bottom), new(sel.Left, sel.Bottom), new(sel.Left, sel.Top + sel.Height / 2)
+            };
+            using var hFill = new SolidBrush(Color.White);
+            using var hStroke = new Pen(Color.FromArgb(99, 102, 241), 1.6f);
+            foreach (var hp in handles)
+            {
+                g.FillEllipse(hFill, hp.X - 4, hp.Y - 4, 8, 8);
+                g.DrawEllipse(hStroke, hp.X - 4, hp.Y - 4, 8, 8);
+            }
+
+            DrawPill(g, $"{sel.Width} × {sel.Height} px", new Point(sel.X, Math.Max(8, sel.Y - 30)));
         }
         else
         {
             if (_hoveredWindow != null)
             {
-                using var pen = new Pen(Color.FromArgb(56, 189, 248), 2.5f);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using var wash = new SolidBrush(Color.FromArgb(22, 99, 102, 241));
+                g.FillRectangle(wash, _hoveredWindow.Bounds);
+                using var glow = new Pen(Color.FromArgb(90, 56, 189, 248), 5f);
+                g.DrawRectangle(glow, _hoveredWindow.Bounds);
+                using var pen = new Pen(Color.FromArgb(245, 96, 195, 255), 2f);
                 g.DrawRectangle(pen, _hoveredWindow.Bounds);
-                DrawPill(g, $"{_hoveredWindow.Title} ({_hoveredWindow.Bounds.Width}×{_hoveredWindow.Bounds.Height})", new Point(_hoveredWindow.Bounds.X, Math.Max(8, _hoveredWindow.Bounds.Y - 28)));
+                DrawPill(g, $"{_hoveredWindow.Title}  ·  {_hoveredWindow.Bounds.Width} × {_hoveredWindow.Bounds.Height}", new Point(_hoveredWindow.Bounds.X, Math.Max(8, _hoveredWindow.Bounds.Y - 30)));
             }
-            DrawPill(g, "点击吸附窗口或拖拽框选 · C 复制色值 · Tab 切换颜色格式 (HEX/OKLCH/Tailwind) · Esc 退出", new Point((Width - 560) / 2, 18));
+            DrawPill(g, "点击吸附窗口或拖拽框选 · C 复制色值 · Tab 切换颜色格式 (HEX/OKLCH/Tailwind) · Esc 退出", new Point((Width - 580) / 2, 18));
             if (ConfigStore.Shared.Config.ShowMagnifierInCapture) DrawMagnifier(g);
         }
     }
@@ -613,43 +670,81 @@ public sealed class CaptureOverlayForm : Form
     {
         var col = ColorInspector.SamplePixel(_screenSnapshot, _cursor.X, _cursor.Y);
         if (col == null) return;
-        int w = 160, h = 156;
-        int x = _cursor.X + 20; if (x + w > Width - 10) x = _cursor.X - w - 20;
-        int y = _cursor.Y + 20; if (y + h > Height - 10) y = _cursor.Y - h - 20;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        int w = 178, h = 186;
+        int x = _cursor.X + 22; if (x + w > Width - 10) x = _cursor.X - w - 22;
+        int y = _cursor.Y + 22; if (y + h > Height - 10) y = _cursor.Y - h - 22;
 
-        using var bg = new SolidBrush(Color.FromArgb(238, 20, 21, 28));
-        g.FillRectangle(bg, x, y, w, h);
+        using var cardPath = CreateRoundedPath(new RectangleF(x, y, w, h), 12);
+        using (var bg = new SolidBrush(Color.FromArgb(240, 15, 17, 26))) g.FillPath(bg, cardPath);
+        using (var border = new Pen(Color.FromArgb(65, 255, 255, 255), 1.1f)) g.DrawPath(border, cardPath);
 
         int cols = 13, rows = 9;
         int sx = Math.Clamp(_cursor.X - cols / 2, 0, Math.Max(0, _screenSnapshot.Width - cols));
         int sy = Math.Clamp(_cursor.Y - rows / 2, 0, Math.Max(0, _screenSnapshot.Height - rows));
+        var previewRect = new Rectangle(x + 7, y + 7, w - 14, 104);
         var prevInterp = g.InterpolationMode;
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
-        g.DrawImage(_screenSnapshot, new Rectangle(x + 6, y + 6, w - 12, 92), new Rectangle(sx, sy, cols, rows), GraphicsUnit.Pixel);
+        g.DrawImage(_screenSnapshot, previewRect, new Rectangle(sx, sy, cols, rows), GraphicsUnit.Pixel);
         g.InterpolationMode = prevInterp;
 
-        using var crossPen = new Pen(Color.FromArgb(99, 102, 241), 2f);
-        g.DrawRectangle(crossPen, x + 6 + (w - 12) / 2 - 5, y + 6 + 46 - 5, 10, 10);
+        // Crisp micro pixel grid lines
+        float cw = previewRect.Width / (float)cols;
+        float ch = previewRect.Height / (float)rows;
+        using (var gridPen = new Pen(Color.FromArgb(30, 255, 255, 255), 0.7f))
+        {
+            for (int c = 1; c < cols; c++) g.DrawLine(gridPen, previewRect.X + c * cw, previewRect.Y, previewRect.X + c * cw, previewRect.Bottom);
+            for (int r = 1; r < rows; r++) g.DrawLine(gridPen, previewRect.X, previewRect.Y + r * ch, previewRect.Right, previewRect.Y + r * ch);
+        }
+
+        // Double-ring glowing target reticle
+        var centerRect = new RectangleF(previewRect.X + (cols / 2) * cw, previewRect.Y + (rows / 2) * ch, cw, ch);
+        using (var outerCross = new Pen(Color.White, 2.2f)) g.DrawRectangle(outerCross, centerRect.X - 1, centerRect.Y - 1, centerRect.Width + 2, centerRect.Height + 2);
+        using (var innerCross = new Pen(Color.FromArgb(99, 102, 241), 1.5f)) g.DrawRectangle(innerCross, centerRect.X, centerRect.Y, centerRect.Width, centerRect.Height);
 
         var mode = (ColorFormatMode)_colorFormatIdx;
         using var swBrush = new SolidBrush(Color.FromArgb(col.R, col.G, col.B));
-        g.FillRectangle(swBrush, x + 8, y + 106, 14, 14);
-        using var font = new Font("Consolas", 8.5f, FontStyle.Bold);
+        using var swPath = CreateRoundedPath(new RectangleF(x + 9, y + 120, 16, 16), 4);
+        g.FillPath(swBrush, swPath);
+        using (var swBorder = new Pen(Color.FromArgb(180, 255, 255, 255), 1f)) g.DrawPath(swBorder, swPath);
+
+        using var valFont = new Font("Consolas", 8.8f, FontStyle.Bold);
+        using var subFont = new Font("Consolas", 8f, FontStyle.Regular);
+        using var hintFont = new Font("Segoe UI", 7.8f, FontStyle.Regular);
         using var white = new SolidBrush(Color.White);
-        using var gray = new SolidBrush(Color.LightGray);
-        g.DrawString(col.Format(mode), font, white, x + 26, y + 105);
-        g.DrawString($"[{mode}] {_cursor.X}, {_cursor.Y}", font, gray, x + 8, y + 128);
+        using var cyan = new SolidBrush(Color.FromArgb(125, 211, 252));
+        using var muted = new SolidBrush(Color.FromArgb(165, 175, 195));
+        g.DrawString(col.Format(mode), valFont, white, x + 31, y + 120);
+        g.DrawString(mode.ToString().ToUpperInvariant(), subFont, cyan, x + 9, y + 143);
+        g.DrawString($"X {_cursor.X} · Y {_cursor.Y}", subFont, muted, x + 68, y + 143);
+        g.DrawString("C 复制色值  ·  Tab 切换格式", hintFont, muted, x + 9, y + 163);
     }
 
     private static void DrawPill(Graphics g, string text, Point loc)
     {
-        using var font = new Font("Segoe UI", 9f, FontStyle.Bold);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using var font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
         var sz = g.MeasureString(text, font);
-        var r = new RectangleF(loc.X, loc.Y, sz.Width + 16, sz.Height + 8);
-        using var bg = new SolidBrush(Color.FromArgb(220, 20, 21, 28));
+        var r = new RectangleF(loc.X, loc.Y, sz.Width + 18, sz.Height + 8);
+        using var path = CreateRoundedPath(r, r.Height * 0.48f);
+        using var bg = new SolidBrush(Color.FromArgb(228, 15, 17, 26));
+        using var border = new Pen(Color.FromArgb(60, 255, 255, 255), 1f);
         using var fg = new SolidBrush(Color.White);
-        g.FillRectangle(bg, r);
-        g.DrawString(text, font, fg, loc.X + 8, loc.Y + 4);
+        g.FillPath(bg, path);
+        g.DrawPath(border, path);
+        g.DrawString(text, font, fg, loc.X + 9, loc.Y + 4);
+    }
+
+    private static GraphicsPath CreateRoundedPath(RectangleF r, float radius)
+    {
+        float d = Math.Max(1f, Math.Min(radius * 2, Math.Min(r.Width, r.Height)));
+        var path = new GraphicsPath();
+        path.AddArc(r.X, r.Y, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     protected override void Dispose(bool disposing)

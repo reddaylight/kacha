@@ -34,7 +34,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, PinWindowAction
             }
         }
 
-        HUDToast.shared.show("Kacha 咔嚓已就绪 · 按 ⌘⇧A 开始截屏", icon: "camera.aperture", duration: 2.4)
+        let capKey = ConfigStore.shared.config.captureShortcut.label
+        HUDToast.shared.show("Kacha 咔嚓已就绪 · 按 \(capKey) 开始截屏", icon: "camera.aperture", duration: 2.4)
     }
 
     // MARK: - Menu Bar Setup

@@ -84,6 +84,7 @@ public final class PinWindowController: NSObject {
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
         let view = PinCanvasView(frame: CGRect(origin: .zero, size: frame.size), controller: self)
+        view.autoresizingMask = [.width, .height]
         p.contentView = view
         p.orderFrontRegardless()
 
@@ -164,12 +165,14 @@ public final class PinWindowController: NSObject {
             y: oldFrame.midY - newSize.height * 0.5
         )
         panel.setFrame(NSRect(origin: newOrigin, size: newSize), display: true)
+        contentView?.showTransientBadge("\(Int(round(zoomScale * 100)))%")
     }
 
     @MainActor
     fileprivate func adjustOpacity(delta: CGFloat) {
         let next = max(0.15, min(1.0, currentOpacity + (delta > 0 ? 0.06 : -0.06)))
         setOpacity(next)
+        contentView?.showTransientBadge("透明度 \(Int(round(currentOpacity * 100)))%")
     }
 
     @MainActor
@@ -398,10 +401,61 @@ private final class ClosureMenuItem: NSMenuItem {
     @objc private func invoke() { closure() }
 }
 
+private struct PinHoverBarView: View {
+    let hasTranslation: Bool
+    let showingTranslation: Bool
+    let onCopy: () -> Void
+    let onOCR: () -> Void
+    let onTranslate: () -> Void
+    let onToggleOriginal: () -> Void
+    let onBeautify: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            hoverBtn("doc.on.doc", "复制 (⌘C)", action: onCopy)
+            hoverBtn("text.viewfinder", "离线 OCR", tint: KachaTheme.brandCyan, action: onOCR)
+            if hasTranslation {
+                hoverBtn(showingTranslation ? "eye" : "globe", showingTranslation ? "切回原图" : "显示译文", tint: Color(hex: 0x60A5FA), action: onToggleOriginal)
+            } else {
+                hoverBtn("globe", "AI 翻译", tint: Color(hex: 0x60A5FA), action: onTranslate)
+            }
+            hoverBtn("sparkles.rectangle.stack", "美化套壳", tint: Color(hex: 0xC084FC), action: onBeautify)
+            Rectangle().fill(Color.white.opacity(0.18)).frame(width: 1, height: 14).padding(.horizontal, 2)
+            hoverBtn("xmark", "关闭 (Esc)", tint: .white.opacity(0.75), action: onClose)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            ZStack {
+                VisualEffectGlass(material: .hudWindow, blendingMode: .withinWindow, cornerRadius: 14)
+                Capsule().fill(Color(nsColor: NSColor(calibratedRed: 0.06, green: 0.07, blue: 0.11, alpha: 0.80)))
+                Capsule().strokeBorder(KachaTheme.specularBorder, lineWidth: 0.9)
+            }
+        )
+        .shadow(color: .black.opacity(0.42), radius: 12, y: 4)
+    }
+
+    private func hoverBtn(_ symbol: String, _ helpText: String, tint: Color = .white, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(tint)
+                .frame(width: 24, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(helpText)
+    }
+}
+
 private final class PinCanvasView: NSView {
     private weak var controller: PinWindowController?
     private var isHovering = false
     private var trackingAreaRef: NSTrackingArea?
+    private var hoverBarHost: NSHostingView<PinHoverBarView>?
+    private var transientBadgeText: String?
+    private var badgeHideWork: DispatchWorkItem?
 
     init(frame: NSRect, controller: PinWindowController) {
         self.controller = controller
@@ -411,6 +465,61 @@ private final class PinCanvasView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var acceptsFirstResponder: Bool { true }
+
+    func showTransientBadge(_ text: String) {
+        badgeHideWork?.cancel()
+        transientBadgeText = text
+        needsDisplay = true
+        let work = DispatchWorkItem { [weak self] in
+            self?.transientBadgeText = nil
+            self?.needsDisplay = true
+        }
+        badgeHideWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1, execute: work)
+    }
+
+    private func updateHoverBarVisibility() {
+        guard let controller, isHovering, !controller.isClickThrough, bounds.width >= 200, bounds.height >= 80 else {
+            hoverBarHost?.removeFromSuperview()
+            hoverBarHost = nil
+            return
+        }
+        let barView = PinHoverBarView(
+            hasTranslation: controller.hasTranslationReady,
+            showingTranslation: controller.isShowingTranslation,
+            onCopy: {
+                ExportService.copyImageToPasteboard(controller.currentImage)
+                HUDToast.shared.show("贴图已复制到剪贴板")
+            },
+            onOCR: { controller.actionDelegate?.pinDidRequestOCR(controller.currentImage) },
+            onTranslate: { controller.actionDelegate?.pinDidRequestProAI(controller.currentImage, mode: .translate, pinController: controller) },
+            onToggleOriginal: {
+                controller.toggleOriginalVsTranslation()
+                self.updateHoverBarVisibility()
+            },
+            onBeautify: { controller.actionDelegate?.pinDidRequestBeautify(controller.currentImage) },
+            onClose: { controller.close() }
+        )
+        if let existing = hoverBarHost {
+            existing.rootView = barView
+        } else {
+            let host = NSHostingView(rootView: barView)
+            addSubview(host)
+            hoverBarHost = host
+        }
+        if let host = hoverBarHost {
+            let sz = host.fittingSize
+            host.frame = CGRect(x: (bounds.width - sz.width) * 0.5, y: 10, width: sz.width, height: sz.height)
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        if let host = hoverBarHost {
+            let sz = host.fittingSize
+            host.frame = CGRect(x: (bounds.width - sz.width) * 0.5, y: 10, width: sz.width, height: sz.height)
+        }
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -422,11 +531,13 @@ private final class PinCanvasView: NSView {
 
     override func mouseEntered(with event: NSEvent) {
         isHovering = true
+        updateHoverBarVisibility()
         needsDisplay = true
     }
 
     override func mouseExited(with event: NSEvent) {
         isHovering = false
+        updateHoverBarVisibility()
         needsDisplay = true
     }
 
@@ -442,6 +553,7 @@ private final class PinCanvasView: NSView {
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2 {
             controller?.toggleCollapse()
+            updateHoverBarVisibility()
             return
         }
         super.mouseDown(with: event)
@@ -470,7 +582,8 @@ private final class PinCanvasView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext, let controller else { return }
-        let path = CGPath(roundedRect: bounds, cornerWidth: 6, cornerHeight: 6, transform: nil)
+        let radius: CGFloat = 10
+        let path = CGPath(roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
         ctx.saveGState()
         ctx.addPath(path)
         ctx.clip()
@@ -478,16 +591,37 @@ private final class PinCanvasView: NSView {
         ctx.draw(controller.displayImage, in: bounds)
         ctx.restoreGState()
 
-        // Crisp subtle hover/pin border
+        // Refined border + subtle indigo glow on hover
         ctx.saveGState()
         ctx.addPath(path)
-        let borderColor = isHovering
-            ? CGColor(red: 0.39, green: 0.40, blue: 0.96, alpha: 0.92)
-            : CGColor(red: 1, green: 1, blue: 1, alpha: 0.25)
-        ctx.setStrokeColor(borderColor)
-        ctx.setLineWidth(isHovering ? 2.5 : 1.0)
-        ctx.strokePath()
+        if isHovering {
+            ctx.setStrokeColor(CGColor(srgbRed: 0.45, green: 0.47, blue: 0.99, alpha: 0.95))
+            ctx.setLineWidth(2.4)
+            ctx.strokePath()
+        } else {
+            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.22))
+            ctx.setLineWidth(1.0)
+            ctx.strokePath()
+        }
         ctx.restoreGState()
+
+        // Transient live Zoom / Opacity pill in top-right corner
+        if let badge = transientBadgeText {
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .bold),
+                .foregroundColor: NSColor.white
+            ]
+            let nsStr = badge as NSString
+            let sz = nsStr.size(withAttributes: attrs)
+            let pill = CGRect(x: bounds.width - sz.width - 24, y: bounds.height - sz.height - 18, width: sz.width + 16, height: sz.height + 8)
+            let pillPath = NSBezierPath(roundedRect: pill, xRadius: pill.height * 0.5, yRadius: pill.height * 0.5)
+            NSColor(calibratedRed: 0.06, green: 0.07, blue: 0.11, alpha: 0.86).setFill()
+            pillPath.fill()
+            NSColor.white.withAlphaComponent(0.22).setStroke()
+            pillPath.lineWidth = 0.8
+            pillPath.stroke()
+            nsStr.draw(at: CGPoint(x: pill.minX + 8, y: pill.minY + 4), withAttributes: attrs)
+        }
     }
 }
 

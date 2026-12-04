@@ -5,6 +5,13 @@ All notable changes to **Kacha** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-04
+
+### Added
+- **Ergonomic Numbered Shortcuts + Interactive Shortcut Recorder**: Changed default global shortcuts to one-hand `⌥ 1`–`⌥ 6` (macOS) and `Alt + 1`–`Alt + 6` (Windows), and added a live interactive keycap recorder in Settings on both platforms with one-click reset.
+- **Pin Hover Quick-Action Bar & Live Zoom/Opacity HUD**: Floating pin windows on macOS & Windows now display a sleek frosted quick-action bar on hover (`Copy / OCR / AI Translate / Toggle Original / Beautify / Close`) plus a transient top-right zoom/opacity pill while scrolling.
+- **Refined Visual Design System (`KachaTheme`)**: Upgraded macOS Settings to a modern translucent sidebar layout with colorful icon badges and an About panel; upgraded floating capture toolbars to true macOS `NSVisualEffectView` frosted glass with specular rims and spring hover animations; added checkerboard transparency previews to the Beautifier Studio; enhanced both macOS and Windows capture overlays with double-layered glowing selection frames, subtle rule-of-thirds composition guides, crisp pixel-grid magnifier loupes, and unified dark rounded UI styling.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

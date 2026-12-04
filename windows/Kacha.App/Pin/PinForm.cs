@@ -24,6 +24,10 @@ public sealed class PinForm : Form
 
     private Point _dragStart;
     private bool _dragging;
+    private bool _isHovering;
+    private string? _transientBadge;
+    private readonly Timer _badgeTimer = new() { Interval = 1100 };
+    private Panel? _hoverBar;
 
     public Action<Bitmap>? OnRequestOcr;
     public Action<Bitmap, ProAITaskMode, PinForm>? OnRequestProAI;
@@ -56,6 +60,69 @@ public sealed class PinForm : Form
             Bounds = new Rectangle(wa.Left + (wa.Width - w) / 2, wa.Top + (wa.Height - h) / 2, w, h);
         }
         _expandedSize = Size;
+        _badgeTimer.Tick += (_, _) => { _badgeTimer.Stop(); _transientBadge = null; Invalidate(); };
+        SetupHoverBar();
+    }
+
+    private void SetupHoverBar()
+    {
+        var bar = new FlowLayoutPanel
+        {
+            BackColor = Color.FromArgb(230, 16, 18, 28),
+            AutoSize = true,
+            Padding = new Padding(4, 2, 4, 2),
+            Visible = false,
+            WrapContents = false
+        };
+        Button B(string text, Action act)
+        {
+            var b = new Button { Text = text, AutoSize = true, Height = 24, FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = Color.FromArgb(40, 44, 60), Font = new Font("Segoe UI", 8f, FontStyle.Bold), Margin = new Padding(2) };
+            b.FlatAppearance.BorderSize = 0;
+            b.Click += (_, _) => act();
+            return b;
+        }
+        bar.Controls.Add(B("复制", () => Clipboard.SetImage(CurrentImage)));
+        bar.Controls.Add(B("OCR", () => OnRequestOcr?.Invoke((Bitmap)CurrentImage.Clone())));
+        bar.Controls.Add(B("翻译", () => OnRequestProAI?.Invoke((Bitmap)CurrentImage.Clone(), ProAITaskMode.Translate, this)));
+        bar.Controls.Add(B("美化", () => OnRequestBeautify?.Invoke((Bitmap)CurrentImage.Clone())));
+        bar.Controls.Add(B("✕", Close));
+        Controls.Add(bar);
+        _hoverBar = bar;
+    }
+
+    private void PositionHoverBar()
+    {
+        if (_hoverBar == null) return;
+        bool show = _isHovering && !IsClickThrough && !_isCollapsed && Width >= 230 && Height >= 80;
+        _hoverBar.Visible = show;
+        if (show) _hoverBar.Location = new Point(Math.Max(4, (Width - _hoverBar.Width) / 2), Math.Max(4, Height - _hoverBar.Height - 8));
+    }
+
+    private void ShowBadge(string txt)
+    {
+        _transientBadge = txt;
+        _badgeTimer.Stop();
+        _badgeTimer.Start();
+        Invalidate();
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        base.OnMouseEnter(e);
+        _isHovering = true;
+        PositionHoverBar();
+        Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (!ClientRectangle.Contains(PointToClient(Cursor.Position)))
+        {
+            _isHovering = false;
+            PositionHoverBar();
+            Invalidate();
+        }
     }
 
     public void ApplyInPlaceTranslation(Bitmap translated)
@@ -125,6 +192,7 @@ public sealed class PinForm : Form
         if (Control.ModifierKeys.HasFlag(Keys.Alt))
         {
             Opacity = Math.Clamp(Opacity + (e.Delta > 0 ? 0.06 : -0.06), 0.15, 1.0);
+            ShowBadge($"透明度 {(int)Math.Round(Opacity * 100)}%");
         }
         else if (!_isCollapsed)
         {
@@ -133,6 +201,8 @@ public sealed class PinForm : Form
             int nh = Math.Clamp((int)(Height * factor), 45, 2000);
             int cx = Left + Width / 2, cy = Top + Height / 2;
             Bounds = new Rectangle(cx - nw / 2, cy - nh / 2, nw, nh);
+            PositionHoverBar();
+            ShowBadge($"{(int)Math.Round(nw * 100.0 / Math.Max(1, OriginalImage.Width))}%");
             Invalidate();
         }
     }
@@ -166,8 +236,19 @@ public sealed class PinForm : Form
         {
             g.DrawImage(CurrentImage, 0, 0, Width, Height);
         }
-        using var pen = new Pen(Color.FromArgb(180, 99, 102, 241), 2f);
+        using var pen = new Pen(_isHovering ? Color.FromArgb(245, 114, 118, 252) : Color.FromArgb(120, 255, 255, 255), _isHovering ? 2.5f : 1f);
         g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+
+        if (!string.IsNullOrEmpty(_transientBadge))
+        {
+            using var bf = new Font("Consolas", 9f, FontStyle.Bold);
+            var sz = g.MeasureString(_transientBadge, bf);
+            var br = new RectangleF(Width - sz.Width - 18, 10, sz.Width + 12, sz.Height + 6);
+            using var bb = new SolidBrush(Color.FromArgb(225, 15, 17, 26));
+            using var wb = new SolidBrush(Color.White);
+            g.FillRectangle(bb, br);
+            g.DrawString(_transientBadge, bf, wb, br.X + 6, br.Y + 3);
+        }
     }
 
     private ContextMenuStrip BuildContextMenu()
@@ -226,6 +307,7 @@ public sealed class PinForm : Form
     {
         base.OnFormClosed(e);
         OnPinClosed?.Invoke(this);
+        _badgeTimer.Dispose();
         OriginalImage.Dispose();
         if (!ReferenceEquals(CurrentImage, OriginalImage) && !ReferenceEquals(CurrentImage, _translatedImage))
             CurrentImage.Dispose();

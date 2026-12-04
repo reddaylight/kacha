@@ -90,8 +90,44 @@ public sealed class SyncConfig
     public string WebDavPassword { get; set; } = "";
 }
 
+public sealed class ShortcutBinding
+{
+    public uint Modifiers { get; set; } = 0x0001; // MOD_ALT
+    public int KeyCode { get; set; } = (int)System.Windows.Forms.Keys.D1;
+    public string Label { get; set; } = "Alt + 1";
+
+    public static ShortcutBinding DefaultCapture() => new() { Modifiers = 0x0001, KeyCode = (int)System.Windows.Forms.Keys.D1, Label = "Alt + 1" };
+    public static ShortcutBinding DefaultPin() => new() { Modifiers = 0x0001, KeyCode = (int)System.Windows.Forms.Keys.D2, Label = "Alt + 2" };
+    public static ShortcutBinding DefaultLongCapture() => new() { Modifiers = 0x0001, KeyCode = (int)System.Windows.Forms.Keys.D3, Label = "Alt + 3" };
+    public static ShortcutBinding DefaultRecord() => new() { Modifiers = 0x0001, KeyCode = (int)System.Windows.Forms.Keys.D4, Label = "Alt + 4" };
+    public static ShortcutBinding DefaultQuickOcr() => new() { Modifiers = 0x0001, KeyCode = (int)System.Windows.Forms.Keys.D5, Label = "Alt + 5" };
+    public static ShortcutBinding DefaultTogglePins() => new() { Modifiers = 0x0001, KeyCode = (int)System.Windows.Forms.Keys.D6, Label = "Alt + 6" };
+
+    public static string FormatLabel(uint modifiers, System.Windows.Forms.Keys key)
+    {
+        var parts = new List<string>();
+        if ((modifiers & 0x0002) != 0) parts.Add("Ctrl");
+        if ((modifiers & 0x0001) != 0) parts.Add("Alt");
+        if ((modifiers & 0x0004) != 0) parts.Add("Shift");
+        string k = key switch
+        {
+            >= System.Windows.Forms.Keys.D0 and <= System.Windows.Forms.Keys.D9 => ((char)('0' + (key - System.Windows.Forms.Keys.D0))).ToString(),
+            _ => key.ToString()
+        };
+        parts.Add(k);
+        return string.Join(" + ", parts);
+    }
+}
+
 public sealed class KachaConfig
 {
+    public ShortcutBinding CaptureShortcut { get; set; } = ShortcutBinding.DefaultCapture();
+    public ShortcutBinding PinClipboardShortcut { get; set; } = ShortcutBinding.DefaultPin();
+    public ShortcutBinding LongCaptureShortcut { get; set; } = ShortcutBinding.DefaultLongCapture();
+    public ShortcutBinding RecordShortcut { get; set; } = ShortcutBinding.DefaultRecord();
+    public ShortcutBinding QuickOcrShortcut { get; set; } = ShortcutBinding.DefaultQuickOcr();
+    public ShortcutBinding TogglePinsShortcut { get; set; } = ShortcutBinding.DefaultTogglePins();
+
     public string AutoSaveDirectory { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
         "Kacha"

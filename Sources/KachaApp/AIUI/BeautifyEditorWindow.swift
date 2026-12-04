@@ -14,9 +14,10 @@ public final class BeautifyEditorWindowController {
     ) {
         let host = NSHostingController(rootView: BeautifyEditorView(image: image, onPin: onPin, onSave: onSave))
         let win = NSWindow(contentViewController: host)
-        win.title = "Kacha — 美化套壳工作室"
+        win.title = "Kacha — 智能美化套壳工作室"
+        win.titlebarAppearsTransparent = true
         win.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-        win.setContentSize(NSSize(width: 960, height: 640))
+        win.setContentSize(NSSize(width: 980, height: 660))
         win.center()
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -37,41 +38,55 @@ private struct BeautifyEditorView: View {
 
     var body: some View {
         HSplitView {
-            // Live Preview Stage
+            // Live Preview Stage with studio checkerboard backdrop for transparent exports
             ZStack {
-                Color(nsColor: .underPageBackgroundColor)
+                CheckerboardBackground(tileSize: 12)
                 Image(nsImage: NSImage(cgImage: rendered, size: NSSize(width: rendered.width, height: rendered.height)))
                     .resizable()
                     .scaledToFit()
-                    .padding(24)
+                    .shadow(color: .black.opacity(0.22), radius: 16, y: 6)
+                    .padding(28)
             }
-            .frame(minWidth: 500)
+            .frame(minWidth: 520)
 
             // Inspector Sidebar
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("背景风格预设").font(.headline)
 
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 72))], spacing: 8) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 74))], spacing: 10) {
                         ForEach(BeautifyStyle.presets) { preset in
-                            VStack(spacing: 4) {
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(presetPreviewFill(preset))
-                                    .frame(height: 40)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .stroke(style.id == preset.id ? Color.accentColor : Color.white.opacity(0.2), lineWidth: style.id == preset.id ? 2.5 : 1)
-                                    )
+                            let selected = style.id == preset.id
+                            VStack(spacing: 5) {
+                                ZStack(alignment: .topTrailing) {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(presetPreviewFill(preset))
+                                        .frame(height: 44)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .stroke(selected ? KachaTheme.brandIndigo : Color.white.opacity(0.22), lineWidth: selected ? 2.5 : 1)
+                                        )
+                                        .shadow(color: selected ? KachaTheme.brandIndigo.opacity(0.35) : .clear, radius: 6, y: 2)
+                                    if selected {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(.white, KachaTheme.brandIndigo)
+                                            .offset(x: 4, y: -4)
+                                    }
+                                }
                                 Text(preset.name)
-                                    .font(.caption2)
+                                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                                    .foregroundColor(selected ? .primary : .secondary)
                                     .lineLimit(1)
                             }
                             .onTapGesture {
-                                var next = preset
-                                next.aspectRatio = style.aspectRatio
-                                next.showWatermark = style.showWatermark
-                                next.watermarkText = style.watermarkText
-                                style = next
+                                withAnimation(.spring(response: 0.22, dampingFraction: 0.78)) {
+                                    var next = preset
+                                    next.aspectRatio = style.aspectRatio
+                                    next.showWatermark = style.showWatermark
+                                    next.watermarkText = style.watermarkText
+                                    style = next
+                                }
                             }
                         }
                     }

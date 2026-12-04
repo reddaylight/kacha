@@ -423,27 +423,129 @@ public sealed class HistoryForm : Form
 
 public sealed class SettingsForm : Form
 {
-    public SettingsForm()
+    private readonly Action? _onShortcutsChanged;
+
+    public SettingsForm(Action? onShortcutsChanged = null)
     {
+        _onShortcutsChanged = onShortcutsChanged;
         Text = "Kacha 偏好设置";
-        Size = new Size(700, 500);
+        Size = new Size(740, 540);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
+        BackColor = Color.FromArgb(20, 22, 30);
+        ForeColor = Color.FromArgb(236, 240, 248);
         Icon = Win32Interop.LoadAppIcon();
 
         var cfg = ConfigStore.Shared.Config;
         var tabs = new TabControl { Dock = DockStyle.Fill };
 
-        // Tab 1: General & Shortcuts
-        var t1 = new TabPage("通用与快捷键");
-        var p1 = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(16), WrapContents = false };
-        p1.Controls.Add(new Label { Text = "全局快捷键：\r\n• Ctrl+Shift+A  截屏与标注\r\n• Ctrl+Shift+P  贴图剪贴板 (图片/文字)\r\n• Ctrl+Shift+L  滚动长截图\r\n• Ctrl+Shift+R  区域录屏 / GIF / MP4\r\n• Ctrl+Shift+O  快捷离线 OCR\r\n• Alt+Shift+H   显示/隐藏全部贴图", AutoSize = true, Font = new Font("Consolas", 9.5f) });
-        var snapChk = new CheckBox { Text = "启用智能窗口吸附", Checked = cfg.EnableSmartWindowSnap, AutoSize = true };
-        var magChk = new CheckBox { Text = "截屏时显示放大镜与开发者吸色器 (HEX/OKLCH/Tailwind)", Checked = cfg.ShowMagnifierInCapture, AutoSize = true };
+        // Tab 1: General & Interactive Shortcut Recorder (Alt + 1..6 default!)
+        var t1 = new TabPage("通用与快捷键") { BackColor = Color.FromArgb(22, 24, 34), ForeColor = Color.White };
+        var p1 = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(18), AutoScroll = true };
+        p1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+        p1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+
+        int row = 0;
+        var recButtons = new List<(Button Btn, Func<ShortcutBinding> Getter)>();
+
+        void AddShortcutRow(string title, Func<ShortcutBinding> getter, Action<ShortcutBinding> setter)
+        {
+            p1.Controls.Add(new Label { Text = title, AutoSize = true, Margin = new Padding(0, 8, 0, 8), ForeColor = Color.FromArgb(226, 232, 240), Font = new Font("Segoe UI", 9.5f) }, 0, row);
+            var btn = new Button
+            {
+                Text = getter().Label,
+                Width = 148,
+                Height = 30,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(35, 39, 54),
+                ForeColor = Color.White,
+                Font = new Font("Consolas", 9.5f, FontStyle.Bold),
+                Margin = new Padding(0, 3, 0, 3)
+            };
+            btn.FlatAppearance.BorderColor = Color.FromArgb(99, 102, 241);
+            bool listening = false;
+            btn.Click += (_, _) =>
+            {
+                listening = true;
+                btn.Text = "请按下组合键...";
+                btn.BackColor = Color.FromArgb(79, 70, 229);
+                btn.Focus();
+            };
+            btn.KeyDown += (_, ke) =>
+            {
+                if (!listening) return;
+                ke.SuppressKeyPress = true;
+                if (ke.KeyCode == Keys.Escape)
+                {
+                    listening = false;
+                    btn.Text = getter().Label;
+                    btn.BackColor = Color.FromArgb(35, 39, 54);
+                    return;
+                }
+                if (ke.KeyCode is Keys.ControlKey or Keys.Menu or Keys.ShiftKey or Keys.LWin or Keys.RWin) return;
+                uint mods = 0;
+                if (ke.Control) mods |= Win32Interop.MOD_CONTROL;
+                if (ke.Alt) mods |= Win32Interop.MOD_ALT;
+                if (ke.Shift) mods |= Win32Interop.MOD_SHIFT;
+                if (mods == 0 && !(ke.KeyCode >= Keys.F1 && ke.KeyCode <= Keys.F12)) return;
+
+                var updated = new ShortcutBinding
+                {
+                    Modifiers = mods,
+                    KeyCode = (int)ke.KeyCode,
+                    Label = ShortcutBinding.FormatLabel(mods, ke.KeyCode)
+                };
+                setter(updated);
+                ConfigStore.Shared.Save();
+                _onShortcutsChanged?.Invoke();
+                listening = false;
+                btn.Text = updated.Label;
+                btn.BackColor = Color.FromArgb(35, 39, 54);
+            };
+            recButtons.Add((btn, getter));
+            p1.Controls.Add(btn, 1, row++);
+        }
+
+        AddShortcutRow("截屏与标注", () => cfg.CaptureShortcut, v => cfg.CaptureShortcut = v);
+        AddShortcutRow("贴图剪贴板 (图片 / 文字)", () => cfg.PinClipboardShortcut, v => cfg.PinClipboardShortcut = v);
+        AddShortcutRow("滚动长截图", () => cfg.LongCaptureShortcut, v => cfg.LongCaptureShortcut = v);
+        AddShortcutRow("区域录屏 / GIF / MP4", () => cfg.RecordShortcut, v => cfg.RecordShortcut = v);
+        AddShortcutRow("快捷离线 OCR", () => cfg.QuickOcrShortcut, v => cfg.QuickOcrShortcut = v);
+        AddShortcutRow("显示 / 隐藏全部贴图", () => cfg.TogglePinsShortcut, v => cfg.TogglePinsShortcut = v);
+
+        var resetBtn = new Button
+        {
+            Text = "恢复默认 (Alt + 1 ~ Alt + 6)",
+            Width = 210,
+            Height = 30,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(46, 51, 70),
+            ForeColor = Color.White,
+            Margin = new Padding(0, 10, 0, 10)
+        };
+        resetBtn.Click += (_, _) =>
+        {
+            cfg.CaptureShortcut = ShortcutBinding.DefaultCapture();
+            cfg.PinClipboardShortcut = ShortcutBinding.DefaultPin();
+            cfg.LongCaptureShortcut = ShortcutBinding.DefaultLongCapture();
+            cfg.RecordShortcut = ShortcutBinding.DefaultRecord();
+            cfg.QuickOcrShortcut = ShortcutBinding.DefaultQuickOcr();
+            cfg.TogglePinsShortcut = ShortcutBinding.DefaultTogglePins();
+            ConfigStore.Shared.Save();
+            _onShortcutsChanged?.Invoke();
+            foreach (var (b, g) in recButtons) b.Text = g().Label;
+        };
+        p1.Controls.Add(new Label { Text = "点击键帽直接按下组合键改绑", AutoSize = true, ForeColor = Color.FromArgb(148, 163, 184), Margin = new Padding(0, 14, 0, 6) }, 0, row);
+        p1.Controls.Add(resetBtn, 1, row++);
+
+        var snapChk = new CheckBox { Text = "启用智能窗口吸附", Checked = cfg.EnableSmartWindowSnap, AutoSize = true, ForeColor = Color.White, Margin = new Padding(0, 8, 0, 4) };
+        var magChk = new CheckBox { Text = "截屏时显示像素网格放大镜与开发者吸色器 (HEX/OKLCH/Tailwind)", Checked = cfg.ShowMagnifierInCapture, AutoSize = true, ForeColor = Color.White, Margin = new Padding(0, 4, 0, 4) };
         snapChk.CheckedChanged += (_, _) => { cfg.EnableSmartWindowSnap = snapChk.Checked; ConfigStore.Shared.Save(); };
         magChk.CheckedChanged += (_, _) => { cfg.ShowMagnifierInCapture = magChk.Checked; ConfigStore.Shared.Save(); };
-        p1.Controls.AddRange(new Control[] { snapChk, magChk });
+        p1.Controls.Add(snapChk, 0, row++);
+        p1.SetColumnSpan(magChk, 2);
+        p1.Controls.Add(magChk, 0, row++);
         t1.Controls.Add(p1);
 
         // Tab 2: BYOK AI Engine

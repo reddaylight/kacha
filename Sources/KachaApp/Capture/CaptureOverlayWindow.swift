@@ -862,19 +862,35 @@ private final class CaptureOverlayCanvasView: NSView, NSTextFieldDelegate {
                 }
             }
 
-            // Selection glow border
+            // Luminous double-layered precision selection border
             ctx.saveGState()
-            ctx.setStrokeColor(CGColor(red: 0.39, green: 0.40, blue: 0.96, alpha: 0.98))
-            ctx.setLineWidth(2.0)
+            ctx.setStrokeColor(CGColor(srgbRed: 0.39, green: 0.40, blue: 0.96, alpha: 0.32))
+            ctx.setLineWidth(5.0)
             ctx.stroke(sel)
+            ctx.setStrokeColor(CGColor(srgbRed: 0.49, green: 0.51, blue: 0.99, alpha: 0.98))
+            ctx.setLineWidth(1.8)
+            ctx.stroke(sel)
+            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.65))
+            ctx.setLineWidth(0.75)
+            ctx.stroke(sel.insetBy(dx: 1, dy: 1))
 
-            // 8 white resize handles
+            // Subtle rule-of-thirds composition guides while actively resizing/selecting
+            if case .selecting = interaction {
+                drawRuleOfThirds(in: sel, ctx: ctx)
+            } else if case .resizingSelection = interaction {
+                drawRuleOfThirds(in: sel, ctx: ctx)
+            }
+
+            // 8 refined circular resize handles with soft shadow
             for (_, center) in handlePoints(for: sel) {
-                let hr = CGRect(x: center.x - 4, y: center.y - 4, width: 8, height: 8)
-                ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+                let hr = CGRect(x: center.x - 4.5, y: center.y - 4.5, width: 9, height: 9)
+                ctx.saveGState()
+                ctx.setShadow(offset: CGSize(width: 0, height: -1), blur: 4, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.45))
+                ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
                 ctx.fillEllipse(in: hr)
-                ctx.setStrokeColor(CGColor(red: 0.39, green: 0.40, blue: 0.96, alpha: 1))
-                ctx.setLineWidth(1.5)
+                ctx.restoreGState()
+                ctx.setStrokeColor(CGColor(srgbRed: 0.39, green: 0.40, blue: 0.96, alpha: 0.98))
+                ctx.setLineWidth(1.6)
                 ctx.strokeEllipse(in: hr)
             }
             ctx.restoreGState()
@@ -884,17 +900,26 @@ private final class CaptureOverlayCanvasView: NSView, NSTextFieldDelegate {
             let dimText = "\(Int(pxRect.width)) × \(Int(pxRect.height)) px"
             drawPillBadge(text: dimText, nearTopLeftOf: sel)
         } else {
-            // Smart Window Snap outline + app name badge
+            // Smart Window Snap translucent wash + luminous rounded border
             if let hover = hoveredWindow {
                 ctx.saveGState()
-                ctx.setStrokeColor(CGColor(red: 0.38, green: 0.72, blue: 1.0, alpha: 0.95))
-                ctx.setLineWidth(2.5)
-                ctx.stroke(hover.screenLocalFrame)
+                let snapPath = CGPath(roundedRect: hover.screenLocalFrame, cornerWidth: 8, cornerHeight: 8, transform: nil)
+                ctx.setFillColor(CGColor(srgbRed: 0.39, green: 0.40, blue: 0.96, alpha: 0.08))
+                ctx.addPath(snapPath)
+                ctx.fillPath()
+                ctx.setStrokeColor(CGColor(srgbRed: 0.38, green: 0.72, blue: 1.0, alpha: 0.34))
+                ctx.setLineWidth(6.0)
+                ctx.addPath(snapPath)
+                ctx.strokePath()
+                ctx.setStrokeColor(CGColor(srgbRed: 0.45, green: 0.76, blue: 1.0, alpha: 0.96))
+                ctx.setLineWidth(2.0)
+                ctx.addPath(snapPath)
+                ctx.strokePath()
                 ctx.restoreGState()
 
                 let label = hover.ownerName.isEmpty
                     ? "点击吸附窗口 · 拖拽自定义区域"
-                    : "\(hover.ownerName) (\(Int(hover.screenLocalFrame.width))×\(Int(hover.screenLocalFrame.height)))"
+                    : "\(hover.ownerName)  ·  \(Int(hover.screenLocalFrame.width)) × \(Int(hover.screenLocalFrame.height))"
                 drawPillBadge(text: label, nearTopLeftOf: hover.screenLocalFrame)
             }
 
@@ -973,77 +998,124 @@ private final class CaptureOverlayCanvasView: NSView, NSTextFieldDelegate {
         return mode.format(info.color)
     }
 
+    private func drawRuleOfThirds(in rect: CGRect, ctx: CGContext) {
+        guard rect.width >= 90, rect.height >= 90 else { return }
+        ctx.saveGState()
+        ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.22))
+        ctx.setLineWidth(0.75)
+        ctx.setLineDash(phase: 0, lengths: [4, 4])
+        for i in 1...2 {
+            let fx = rect.minX + rect.width * CGFloat(i) / 3.0
+            ctx.beginPath(); ctx.move(to: CGPoint(x: fx, y: rect.minY)); ctx.addLine(to: CGPoint(x: fx, y: rect.maxY)); ctx.strokePath()
+            let fy = rect.minY + rect.height * CGFloat(i) / 3.0
+            ctx.beginPath(); ctx.move(to: CGPoint(x: rect.minX, y: fy)); ctx.addLine(to: CGPoint(x: rect.maxX, y: fy)); ctx.strokePath()
+        }
+        ctx.restoreGState()
+    }
+
     private func drawMagnifierLoupe(ctx: CGContext) {
         guard let info = currentCursorColor() else { return }
-        let loupeW: CGFloat = 156
-        let loupeH: CGFloat = 166
-        let previewH: CGFloat = 104
+        let loupeW: CGFloat = 178
+        let loupeH: CGFloat = 190
+        let previewH: CGFloat = 112
 
-        var lx = cursorPoint.x + 22
-        var ly = cursorPoint.y - loupeH - 22
-        if lx + loupeW > bounds.width - 12 { lx = cursorPoint.x - loupeW - 22 }
-        if ly < 12 { ly = cursorPoint.y + 22 }
+        var lx = cursorPoint.x + 24
+        var ly = cursorPoint.y - loupeH - 24
+        if lx + loupeW > bounds.width - 12 { lx = cursorPoint.x - loupeW - 24 }
+        if ly < 12 { ly = cursorPoint.y + 24 }
 
         let cardRect = CGRect(x: lx, y: ly, width: loupeW, height: loupeH)
-        let cardPath = NSBezierPath(roundedRect: cardRect, xRadius: 10, yRadius: 10)
-        NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.11, alpha: 0.94).setFill()
-        cardPath.fill()
+        let cardPath = NSBezierPath(roundedRect: cardRect, xRadius: 12, yRadius: 12)
 
-        // Magnified 13x9 pixel crop around cursor
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -8), blur: 24, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.55))
+        NSColor(calibratedRed: 0.06, green: 0.07, blue: 0.11, alpha: 0.94).setFill()
+        cardPath.fill()
+        ctx.restoreGState()
+
+        // Magnified 13x9 pixel crop around cursor with subtle pixel grid lines
         let sampleCols = 13
         let sampleRows = 9
         let sx = max(0, min(snapshot.image.width - sampleCols, info.pixelX - sampleCols / 2))
         let sy = max(0, min(snapshot.image.height - sampleRows, info.pixelY - sampleRows / 2))
-        let previewRect = CGRect(x: cardRect.minX + 6, y: cardRect.maxY - previewH - 6, width: loupeW - 12, height: previewH)
+        let previewRect = CGRect(x: cardRect.minX + 7, y: cardRect.maxY - previewH - 7, width: loupeW - 14, height: previewH)
 
         if let patch = snapshot.image.cropping(to: CGRect(x: sx, y: sy, width: sampleCols, height: sampleRows)) {
             ctx.saveGState()
-            let clip = CGPath(roundedRect: previewRect, cornerWidth: 6, cornerHeight: 6, transform: nil)
+            let clip = CGPath(roundedRect: previewRect, cornerWidth: 8, cornerHeight: 8, transform: nil)
             ctx.addPath(clip)
             ctx.clip()
             ctx.interpolationQuality = .none
             ctx.draw(patch, in: previewRect)
 
-            // Center crosshair box
+            // Crisp micro pixel grid lines
             let cellW = previewRect.width / CGFloat(sampleCols)
             let cellH = previewRect.height / CGFloat(sampleRows)
+            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.12))
+            ctx.setLineWidth(0.5)
+            for c in 1..<sampleCols {
+                let x = previewRect.minX + CGFloat(c) * cellW
+                ctx.beginPath(); ctx.move(to: CGPoint(x: x, y: previewRect.minY)); ctx.addLine(to: CGPoint(x: x, y: previewRect.maxY)); ctx.strokePath()
+            }
+            for r in 1..<sampleRows {
+                let y = previewRect.minY + CGFloat(r) * cellH
+                ctx.beginPath(); ctx.move(to: CGPoint(x: previewRect.minX, y: y)); ctx.addLine(to: CGPoint(x: previewRect.maxX, y: y)); ctx.strokePath()
+            }
+
+            // Double-ring glowing center pixel reticle
             let centerBox = CGRect(
                 x: previewRect.minX + CGFloat(sampleCols / 2) * cellW,
                 y: previewRect.minY + CGFloat(sampleRows / 2) * cellH,
                 width: cellW,
                 height: cellH
             )
-            ctx.setStrokeColor(CGColor(red: 0.39, green: 0.40, blue: 0.96, alpha: 1))
-            ctx.setLineWidth(1.8)
+            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.95))
+            ctx.setLineWidth(2.4)
+            ctx.stroke(centerBox.insetBy(dx: -1, dy: -1))
+            ctx.setStrokeColor(CGColor(srgbRed: 0.39, green: 0.40, blue: 0.96, alpha: 1))
+            ctx.setLineWidth(1.5)
             ctx.stroke(centerBox)
             ctx.restoreGState()
         }
 
-        // Info panel below preview
+        // Info footer below pixel grid
         let mode = ColorFormatMode.allCases[colorFormatIndex % ColorFormatMode.allCases.count]
         let formatted = mode.format(info.color)
 
-        let swatchRect = CGRect(x: cardRect.minX + 8, y: cardRect.minY + 32, width: 14, height: 14)
-        let swatchPath = NSBezierPath(roundedRect: swatchRect, xRadius: 3, yRadius: 3)
+        let swatchRect = CGRect(x: cardRect.minX + 9, y: cardRect.minY + 46, width: 16, height: 16)
+        let swatchPath = NSBezierPath(roundedRect: swatchRect, xRadius: 4, yRadius: 4)
         NSColor(srgbRed: CGFloat(info.color.r) / 255, green: CGFloat(info.color.g) / 255, blue: CGFloat(info.color.b) / 255, alpha: 1).setFill()
         swatchPath.fill()
-        NSColor.white.withAlphaComponent(0.5).setStroke()
+        NSColor.white.withAlphaComponent(0.65).setStroke()
+        swatchPath.lineWidth = 1
         swatchPath.stroke()
 
         let valAttrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: 10.5, weight: .semibold),
+            .font: NSFont.monospacedSystemFont(ofSize: 10.5, weight: .bold),
             .foregroundColor: NSColor.white
         ]
-        (formatted as NSString).draw(at: CGPoint(x: swatchRect.maxX + 6, y: cardRect.minY + 32), withAttributes: valAttrs)
+        (formatted as NSString).draw(at: CGPoint(x: swatchRect.maxX + 7, y: cardRect.minY + 47), withAttributes: valAttrs)
 
-        let subAttrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: 9.5, weight: .regular),
-            .foregroundColor: NSColor.white.withAlphaComponent(0.7)
+        // Mode chip + Pixel coordinates
+        let modeAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedSystemFont(ofSize: 9.5, weight: .semibold),
+            .foregroundColor: NSColor(srgbRed: 0.50, green: 0.84, blue: 0.99, alpha: 1)
         ]
-        let meta = "[\(mode.rawValue)]  \(info.pixelX), \(info.pixelY)" as NSString
-        meta.draw(at: CGPoint(x: cardRect.minX + 8, y: cardRect.minY + 10), withAttributes: subAttrs)
+        let coordAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedSystemFont(ofSize: 9.5, weight: .regular),
+            .foregroundColor: NSColor.white.withAlphaComponent(0.68)
+        ]
+        (mode.rawValue as NSString).draw(at: CGPoint(x: cardRect.minX + 9, y: cardRect.minY + 26), withAttributes: modeAttrs)
+        ("X \(info.pixelX) · Y \(info.pixelY)" as NSString).draw(at: CGPoint(x: cardRect.minX + 68, y: cardRect.minY + 26), withAttributes: coordAttrs)
 
-        NSColor.white.withAlphaComponent(0.22).setStroke()
+        // Subtle keycap micro-hints
+        let hintAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 9.0, weight: .medium),
+            .foregroundColor: NSColor.white.withAlphaComponent(0.48)
+        ]
+        ("C 复制色值   ·   Tab 切换格式" as NSString).draw(at: CGPoint(x: cardRect.minX + 9, y: cardRect.minY + 8), withAttributes: hintAttrs)
+
+        NSColor.white.withAlphaComponent(0.24).setStroke()
         cardPath.lineWidth = 1
         cardPath.stroke()
     }

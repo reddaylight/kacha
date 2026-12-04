@@ -46,38 +46,44 @@ internal sealed class KachaTrayContext : ApplicationContext
         _tray.DoubleClick += (_, _) => StartCapture(CapturePurpose.Standard);
 
         RegisterHotkeys();
-        _tray.ShowBalloonTip(2200, "Kacha 咔嚓已就绪", "按 Ctrl+Shift+A 截屏，Ctrl+Shift+P 贴图，Ctrl+Shift+R 录屏", ToolTipIcon.Info);
+        var cfg = ConfigStore.Shared.Config;
+        _tray.ShowBalloonTip(2200, "Kacha 咔嚓已就绪", $"按 {cfg.CaptureShortcut.Label} 截屏，{cfg.PinClipboardShortcut.Label} 贴图，{cfg.RecordShortcut.Label} 录屏", ToolTipIcon.Info);
     }
 
     private void RegisterHotkeys()
     {
-        uint ctrlShift = Win32Interop.MOD_CONTROL | Win32Interop.MOD_SHIFT;
-        uint altShift = Win32Interop.MOD_ALT | Win32Interop.MOD_SHIFT;
+        var cfg = ConfigStore.Shared.Config;
+        _hotkeys.Register(1, cfg.CaptureShortcut.Modifiers, (Keys)cfg.CaptureShortcut.KeyCode, () => StartCapture(CapturePurpose.Standard));
+        _hotkeys.Register(2, cfg.PinClipboardShortcut.Modifiers, (Keys)cfg.PinClipboardShortcut.KeyCode, PinFromClipboard);
+        _hotkeys.Register(3, cfg.LongCaptureShortcut.Modifiers, (Keys)cfg.LongCaptureShortcut.KeyCode, () => StartCapture(CapturePurpose.LongCapture));
+        _hotkeys.Register(4, cfg.RecordShortcut.Modifiers, (Keys)cfg.RecordShortcut.KeyCode, () => StartCapture(CapturePurpose.Record));
+        _hotkeys.Register(5, cfg.QuickOcrShortcut.Modifiers, (Keys)cfg.QuickOcrShortcut.KeyCode, () => StartCapture(CapturePurpose.QuickOcr));
+        _hotkeys.Register(6, cfg.TogglePinsShortcut.Modifiers, (Keys)cfg.TogglePinsShortcut.KeyCode, () => PinManager.Shared.ToggleHideAll());
+    }
 
-        _hotkeys.Register(1, ctrlShift, Keys.A, () => StartCapture(CapturePurpose.Standard));
-        _hotkeys.Register(2, ctrlShift, Keys.P, PinFromClipboard);
-        _hotkeys.Register(3, ctrlShift, Keys.L, () => StartCapture(CapturePurpose.LongCapture));
-        _hotkeys.Register(4, ctrlShift, Keys.R, () => StartCapture(CapturePurpose.Record));
-        _hotkeys.Register(5, ctrlShift, Keys.O, () => StartCapture(CapturePurpose.QuickOcr));
-        _hotkeys.Register(6, altShift, Keys.H, () => PinManager.Shared.ToggleHideAll());
+    private void ReloadShortcutsAndMenu()
+    {
+        RegisterHotkeys();
+        _tray.ContextMenuStrip = BuildTrayMenu();
     }
 
     private ContextMenuStrip BuildTrayMenu()
     {
+        var cfg = ConfigStore.Shared.Config;
         var m = new ContextMenuStrip();
-        m.Items.Add("截屏与标注 (Ctrl+Shift+A)", null, (_, _) => StartCapture(CapturePurpose.Standard));
-        m.Items.Add("滚动长截图 (Ctrl+Shift+L)", null, (_, _) => StartCapture(CapturePurpose.LongCapture));
-        m.Items.Add("区域录屏 / GIF / MP4 (Ctrl+Shift+R)", null, (_, _) => StartCapture(CapturePurpose.Record));
-        m.Items.Add("快捷离线 OCR (Ctrl+Shift+O)", null, (_, _) => StartCapture(CapturePurpose.QuickOcr));
-        m.Items.Add("贴图剪贴板 (Ctrl+Shift+P)", null, (_, _) => PinFromClipboard());
+        m.Items.Add($"截屏与标注 ({cfg.CaptureShortcut.Label})", null, (_, _) => StartCapture(CapturePurpose.Standard));
+        m.Items.Add($"滚动长截图 ({cfg.LongCaptureShortcut.Label})", null, (_, _) => StartCapture(CapturePurpose.LongCapture));
+        m.Items.Add($"区域录屏 / GIF / MP4 ({cfg.RecordShortcut.Label})", null, (_, _) => StartCapture(CapturePurpose.Record));
+        m.Items.Add($"快捷离线 OCR ({cfg.QuickOcrShortcut.Label})", null, (_, _) => StartCapture(CapturePurpose.QuickOcr));
+        m.Items.Add($"贴图剪贴板 ({cfg.PinClipboardShortcut.Label})", null, (_, _) => PinFromClipboard());
         m.Items.Add(new ToolStripSeparator());
-        m.Items.Add("显示 / 隐藏全部贴图 (Alt+Shift+H)", null, (_, _) => PinManager.Shared.ToggleHideAll());
+        m.Items.Add($"显示 / 隐藏全部贴图 ({cfg.TogglePinsShortcut.Label})", null, (_, _) => PinManager.Shared.ToggleHideAll());
         m.Items.Add("视觉 Diff 对比最近 2 张贴图", null, (_, _) => DiffTopTwoPins());
         m.Items.Add("恢复穿透贴图鼠标交互", null, (_, _) => PinManager.Shared.DisableAllClickThrough());
         m.Items.Add("关闭全部贴图", null, (_, _) => PinManager.Shared.CloseAll());
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add("截图历史库 (OCR 全文检索)...", null, (_, _) => OpenHistory());
-        m.Items.Add("偏好设置与 AI 引擎配置...", null, (_, _) => new SettingsForm().Show());
+        m.Items.Add("偏好设置与快捷键 / AI 配置...", null, (_, _) => new SettingsForm(ReloadShortcutsAndMenu).Show());
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add("退出 Kacha", null, (_, _) => ExitThread());
         return m;
@@ -237,7 +243,7 @@ internal sealed class KachaTrayContext : ApplicationContext
         new OcrResultForm(image, (img, mode) => { OpenProAI(img, mode, null); img.Dispose(); }).Show();
 
     private void OpenProAI(Bitmap image, ProAITaskMode mode, PinForm? srcPin) =>
-        new ProAIWorkspaceForm(image, mode, srcPin, img => { CreatePin(img, null); img.Dispose(); }, () => new SettingsForm().Show()).Show();
+        new ProAIWorkspaceForm(image, mode, srcPin, img => { CreatePin(img, null); img.Dispose(); }, () => new SettingsForm(ReloadShortcutsAndMenu).Show()).Show();
 
     private void OpenBeautify(Bitmap image) =>
         new BeautifyForm(image, img => { CreatePin(img, null); img.Dispose(); }, (img, fmt) => { SaveWithDialog(img, fmt); img.Dispose(); }).Show();

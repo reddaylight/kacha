@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Carbon
 import KachaCore
 
 public final class SettingsWindowController {
@@ -15,8 +16,9 @@ public final class SettingsWindowController {
         let host = NSHostingController(rootView: SettingsRootView())
         let win = NSWindow(contentViewController: host)
         win.title = "Kacha 偏好设置"
-        win.styleMask = [.titled, .closable, .miniaturizable]
-        win.setContentSize(NSSize(width: 720, height: 540))
+        win.titlebarAppearsTransparent = true
+        win.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        win.setContentSize(NSSize(width: 800, height: 580))
         win.center()
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -24,30 +26,174 @@ public final class SettingsWindowController {
     }
 }
 
+private enum SettingsSection: String, CaseIterable, Identifiable {
+    case general = "通用与快捷键"
+    case ai = "AI 引擎"
+    case recording = "录屏增强"
+    case privacy = "隐私打码"
+    case sync = "跨端同步"
+    case about = "关于 Kacha"
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .general: return "command"
+        case .ai: return "sparkles"
+        case .recording: return "record.circle"
+        case .privacy: return "shield.lefthalf.filled"
+        case .sync: return "arrow.triangle.2.circlepath.icloud"
+        case .about: return "camera.aperture"
+        }
+    }
+
+    var badgeColor: Color {
+        switch self {
+        case .general: return KachaTheme.brandIndigo
+        case .ai: return KachaTheme.brandViolet
+        case .recording: return KachaTheme.brandRose
+        case .privacy: return KachaTheme.brandAmber
+        case .sync: return KachaTheme.brandCyan
+        case .about: return KachaTheme.brandEmerald
+        }
+    }
+}
+
 private struct SettingsRootView: View {
     @ObservedObject private var store = ConfigStore.shared
+    @State private var selectedSection: SettingsSection = .general
 
     var body: some View {
-        TabView {
-            GeneralSettingsTab(store: store)
-                .tabItem { Label("通用与快捷键", systemImage: "gearshape") }
+        HStack(spacing: 0) {
+            // Sleek macOS Translucent Sidebar
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(KachaTheme.brandGradient)
+                            .frame(width: 32, height: 32)
+                        Image(systemName: "camera.aperture")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(.white)
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Kacha 咔嚓")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                        Text("v0.2 · Open Source")
+                            .font(.system(size: 10.5))
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 34)
+                .padding(.bottom, 12)
 
-            AISettingsTab(store: store)
-                .tabItem { Label("AI 引擎 (Pro)", systemImage: "sparkles") }
+                ForEach(SettingsSection.allCases) { section in
+                    let isSelected = selectedSection == section
+                    Button {
+                        withAnimation(.easeOut(duration: 0.14)) {
+                            selectedSection = section
+                        }
+                    } label: {
+                        HStack(spacing: 10) {
+                            SidebarIconBadge(symbol: section.symbol, color: section.badgeColor)
+                            Text(section.rawValue)
+                                .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                                .foregroundColor(isSelected ? .primary : .secondary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 8)
+                }
 
-            RecordingSettingsTab(store: store)
-                .tabItem { Label("录屏与动图", systemImage: "record.circle") }
+                Spacer()
+            }
+            .frame(width: 196)
+            .background(VisualEffectGlass(material: .sidebar, blendingMode: .behindWindow, cornerRadius: 0))
 
-            PrivacySettingsTab(store: store)
-                .tabItem { Label("隐私自动打码", systemImage: "shield.lefthalf.filled") }
+            Divider()
 
-            SyncSettingsTab(store: store)
-                .tabItem { Label("开放云同步", systemImage: "icloud.and.arrow.up") }
+            // Detail Content Area
+            Group {
+                switch selectedSection {
+                case .general: GeneralSettingsTab(store: store)
+                case .ai: AISettingsTab(store: store)
+                case .recording: RecordingSettingsTab(store: store)
+                case .privacy: PrivacySettingsTab(store: store)
+                case .sync: SyncSettingsTab(store: store)
+                case .about: AboutKachaTab()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.top, 12)
         }
-        .padding(16)
-        .frame(width: 720, height: 540)
+        .frame(width: 800, height: 580)
         .onChange(of: store.config) { _, _ in
             store.save()
+        }
+    }
+}
+
+// MARK: - Live Interactive Shortcut Recorder Button
+
+private struct ShortcutRecorderButton: View {
+    @Binding var binding: ShortcutBinding
+    @State private var isRecording = false
+    @State private var monitor: Any?
+
+    var body: some View {
+        Button {
+            if isRecording {
+                stopRecording()
+            } else {
+                startRecording()
+            }
+        } label: {
+            KeycapBadge(binding.label, isRecording: isRecording)
+        }
+        .buttonStyle(.plain)
+        .help("点击后直接按下新的组合键即可修改（按 Esc 取消）")
+        .onDisappear { stopRecording() }
+    }
+
+    private func startRecording() {
+        isRecording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 { // Esc cancels recording
+                stopRecording()
+                return nil
+            }
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            var carbonMods: UInt32 = 0
+            if flags.contains(.command) { carbonMods |= UInt32(cmdKey) }
+            if flags.contains(.option) { carbonMods |= UInt32(optionKey) }
+            if flags.contains(.control) { carbonMods |= UInt32(controlKey) }
+            if flags.contains(.shift) { carbonMods |= UInt32(shiftKey) }
+
+            let keyCode = UInt32(event.keyCode)
+            let isFunctionKey = (event.keyCode == 122 || event.keyCode == 120 || event.keyCode == 99 || event.keyCode == 118 || event.keyCode == 96 || event.keyCode == 97 || event.keyCode == 98 || event.keyCode == 100)
+            guard carbonMods != 0 || isFunctionKey else { return nil }
+
+            let label = ShortcutBinding.formatLabel(keyCode: keyCode, modifiers: carbonMods)
+            binding = ShortcutBinding(keyCode: keyCode, modifiers: carbonMods, label: label)
+            stopRecording()
+            HUDToast.shared.show("快捷键已更新为 \(label)", icon: "keyboard")
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        isRecording = false
+        if let m = monitor {
+            NSEvent.removeMonitor(m)
+            monitor = nil
         }
     }
 }
@@ -59,18 +205,38 @@ private struct GeneralSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("全局快捷键") {
-                shortcutRow("截屏与标注", store.config.captureShortcut.label)
-                shortcutRow("贴图剪贴板 (图片 / 文字)", store.config.pinClipboardShortcut.label)
-                shortcutRow("滚动长截图", store.config.longCaptureShortcut.label)
-                shortcutRow("区域录屏 / GIF / WebP", store.config.recordShortcut.label)
-                shortcutRow("快捷离线 OCR", store.config.quickOCRShortcut.label)
-                shortcutRow("显示 / 隐藏全部贴图", store.config.togglePinsShortcut.label)
+            Section {
+                shortcutRow("截屏与标注", binding: $store.config.captureShortcut)
+                shortcutRow("贴图剪贴板 (图片 / 文字)", binding: $store.config.pinClipboardShortcut)
+                shortcutRow("滚动长截图", binding: $store.config.longCaptureShortcut)
+                shortcutRow("区域录屏 / GIF / WebP", binding: $store.config.recordShortcut)
+                shortcutRow("快捷离线 OCR", binding: $store.config.quickOCRShortcut)
+                shortcutRow("显示 / 隐藏全部贴图", binding: $store.config.togglePinsShortcut)
+
+                HStack {
+                    Text("点击任意键帽即可自定义按键组合")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Button("恢复默认 (⌥ 1 ~ ⌥ 6)") {
+                        store.config.captureShortcut = .defaultCapture
+                        store.config.pinClipboardShortcut = .defaultPinClipboard
+                        store.config.longCaptureShortcut = .defaultLongCapture
+                        store.config.recordShortcut = .defaultRecord
+                        store.config.quickOCRShortcut = .defaultQuickOCR
+                        store.config.togglePinsShortcut = .defaultTogglePins
+                        store.save()
+                        HUDToast.shared.show("已恢复默认快捷键 ⌥ 1 ~ ⌥ 6", icon: "keyboard")
+                    }
+                    .controlSize(.small)
+                }
+            } header: {
+                Label("全局快捷键（单手数字键直达）", systemImage: "keyboard")
             }
 
             Section("截屏体验") {
                 Toggle("智能窗口吸附识别", isOn: $store.config.enableSmartWindowSnap)
-                Toggle("显示像素放大镜与开发者吸色器 (HEX / OKLCH / Tailwind)", isOn: $store.config.showMagnifierInCapture)
+                Toggle("显示像素网格放大镜与开发者吸色器 (HEX / OKLCH / Tailwind)", isOn: $store.config.showMagnifierInCapture)
                 Toggle("复制截图时自动同步保存到目录", isOn: $store.config.autoSaveToDiskOnCopy)
                 Toggle("截屏完成播放快门提示音", isOn: $store.config.playShutterSound)
 
@@ -113,21 +279,16 @@ private struct GeneralSettingsTab: View {
         .formStyle(.grouped)
     }
 
-    private func shortcutRow(_ title: String, _ shortcut: String) -> some View {
+    private func shortcutRow(_ title: String, binding: Binding<ShortcutBinding>) -> some View {
         HStack {
             Text(title)
             Spacer()
-            Text(shortcut)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Color.accentColor.opacity(0.14))
-                .clipShape(RoundedRectangle(cornerRadius: 5))
+            ShortcutRecorderButton(binding: binding)
         }
     }
 }
 
-// MARK: - Tab 2: BYOK AI Engine (Free via your own API key or local Ollama)
+// MARK: - Tab 2: BYOK AI Engine
 
 private struct AISettingsTab: View {
     @ObservedObject var store: ConfigStore
@@ -160,9 +321,10 @@ private struct AISettingsTab: View {
                             if store.config.activeProviderID == provider.id {
                                 Text("默认")
                                     .font(.caption2.bold())
+                                    .foregroundColor(.white)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(Color.accentColor.opacity(0.2))
+                                    .background(KachaTheme.pillAccentGradient)
                                     .clipShape(Capsule())
                             }
                         }
@@ -188,9 +350,9 @@ private struct AISettingsTab: View {
                     Spacer()
                 }
                 .padding(.horizontal, 8)
-                .padding(.bottom, 6)
+                .padding(.bottom, 8)
             }
-            .frame(minWidth: 210, maxWidth: 240)
+            .frame(minWidth: 195, maxWidth: 225)
 
             if let idx = selectedIndex {
                 Form {
@@ -282,7 +444,7 @@ private struct AISettingsTab: View {
     }
 }
 
-// MARK: - Tab 3: Recording & Pro Overlays
+// MARK: - Tab 3: Recording
 
 private struct RecordingSettingsTab: View {
     @ObservedObject var store: ConfigStore
@@ -310,7 +472,7 @@ private struct RecordingSettingsTab: View {
     }
 }
 
-// MARK: - Tab 4: Privacy Auto-Redaction (Innovation!)
+// MARK: - Tab 4: Privacy Auto-Redaction
 
 private struct PrivacySettingsTab: View {
     @ObservedObject var store: ConfigStore
@@ -370,7 +532,7 @@ private struct SyncSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("开放多端配置同步（不绑定厂商账号）") {
+            Section("开放多端配置同步（macOS ↔ Windows 互通）") {
                 Picker("同步方式", selection: $store.config.sync.mode) {
                     ForEach(SyncMode.allCases) { mode in
                         Text(mode.displayName).tag(mode)
@@ -379,7 +541,7 @@ private struct SyncSettingsTab: View {
 
                 if store.config.sync.mode == .localFolder {
                     HStack {
-                        TextField("本地 / Git / Syncthing / Dropbox 同步目录", text: $store.config.sync.folderPath)
+                        TextField("本地 / Git / Syncthing / OneDrive 同步目录", text: $store.config.sync.folderPath)
                         Button("选择目录...") {
                             let panel = NSOpenPanel()
                             panel.canChooseFiles = false
@@ -464,5 +626,60 @@ private struct SyncSettingsTab: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Tab 6: About Kacha
+
+private struct AboutKachaTab: View {
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            ZStack {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(KachaTheme.brandGradient)
+                    .frame(width: 84, height: 84)
+                    .shadow(color: KachaTheme.brandIndigo.opacity(0.45), radius: 18, y: 8)
+                Image(systemName: "camera.aperture")
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundColor(.white)
+            }
+
+            VStack(spacing: 6) {
+                Text("Kacha 咔嚓")
+                    .font(.system(size: 26, weight: .heavy, design: .rounded))
+                Text("原生跨平台开源截图 · 贴图 · 离线 OCR · AI 工作台 · 录屏工作室")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+
+            HStack(spacing: 8) {
+                badgePill("macOS Apple Silicon & Intel")
+                badgePill("Windows 10/11 x64")
+                badgePill("MIT Open Source")
+            }
+
+            Button {
+                if let url = URL(string: "https://github.com/reddaylight/kacha") {
+                    NSWorkspace.shared.open(url)
+                }
+            } label: {
+                Label("访问 GitHub 开源仓库", systemImage: "safari")
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.top, 6)
+
+            Spacer()
+        }
+        .padding(24)
+    }
+
+    private func badgePill(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.accentColor.opacity(0.14))
+            .clipShape(Capsule())
     }
 }

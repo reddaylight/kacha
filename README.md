@@ -92,7 +92,7 @@ Download from **[GitHub Releases](https://github.com/reddaylight/kacha/releases)
 
 > If macOS shows *"unverified developer"* or *"app is damaged"* (standard for unnotarized open-source apps), run once in Terminal:
 > `xattr -cr /Applications/Kacha.app`
-> On first capture (`⌘⇧A`), grant **Screen Recording** access in *System Settings → Privacy & Security → Screen Recording*.
+> On first capture (`⌥ 1`), grant **Screen Recording** access in *System Settings → Privacy & Security → Screen Recording*.
 
 ### 🪟 Windows 10 / 11 (64-bit x64)
 
@@ -120,14 +120,16 @@ Kacha never charges a subscription or proxies your images through third-party se
 
 ## Shortcuts
 
+All shortcuts can be customized live in **Preferences → General & Shortcuts** using the interactive keycap recorder:
+
 | Action | macOS | Windows |
 | :--- | :---: | :---: |
-| Capture & Annotate (`C` copies color, `Tab` cycles color format) | `⌘ ⇧ A` | `Ctrl + Shift + A` |
-| Pin Clipboard (Image or Plain Text Card) | `⌘ ⇧ P` | `Ctrl + Shift + P` |
-| Scrolling Long Screenshot | `⌘ ⇧ L` | `Ctrl + Shift + L` |
-| Region Screen Recorder (GIF / WebP / MP4) | `⌘ ⇧ R` | `Ctrl + Shift + R` |
-| Quick Offline OCR | `⌘ ⇧ O` | `Ctrl + Shift + O` |
-| Show / Hide All Pinned Windows | `⌥ ⇧ H` | `Alt + Shift + H` |
+| Capture & Annotate (`C` copies color, `Tab` cycles color format) | `⌥ 1` | `Alt + 1` |
+| Pin Clipboard (Image or Plain Text Card) | `⌥ 2` | `Alt + 2` |
+| Scrolling Long Screenshot | `⌥ 3` | `Alt + 3` |
+| Region Screen Recorder (GIF / WebP / MP4) | `⌥ 4` | `Alt + 4` |
+| Quick Offline OCR | `⌥ 5` | `Alt + 5` |
+| Show / Hide All Pinned Windows | `⌥ 6` | `Alt + 6` |
 
 ---
 

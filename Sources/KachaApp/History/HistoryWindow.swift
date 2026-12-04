@@ -71,7 +71,7 @@ private struct HistoryBrowserView: View {
 
                 if filteredItems.isEmpty {
                     Spacer()
-                    Text(store.items.isEmpty ? "暂无截图历史，按 ⌘⇧A 开始截屏吧！" : "没有匹配「\(searchQuery)」的历史截图")
+                    Text(store.items.isEmpty ? "暂无截图历史，按 \(ConfigStore.shared.config.captureShortcut.label) 开始截屏吧！" : "没有匹配「\(searchQuery)」的历史截图")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     Spacer()
