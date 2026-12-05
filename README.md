@@ -24,12 +24,37 @@
 
   <p>
     <a href="#quick-install"><strong>Download</strong></a> ·
+    <a href="#screenshots"><strong>Screenshots</strong></a> ·
     <a href="#feature-scenarios"><strong>Scenarios</strong></a> ·
     <a href="#ai-engine"><strong>BYOK / Ollama AI</strong></a> ·
     <a href="#shortcuts"><strong>Shortcuts</strong></a> ·
     <a href="#architecture"><strong>Architecture</strong></a>
   </p>
 </div>
+
+---
+
+## Screenshots
+
+### 1. CleanShot-Grade 90-9-1 Frosted Studio Floating Toolbar
+Unified concentric obsidian-glass dock (`16px` outer / `10px` inner radii): precision vector annotation tools, content-aware Smart Eraser, collapsed single-dot color/stroke popover, quiet silver workflow pills (`Redact`, `Beautify`, `OCR`, `Translate`, `AI Suite`, `Scroll`, `Record`, `Pin`), and one crisp pure-white `✓ Copy` primary CTA.
+
+<img src="docs/images/preview-toolbar.png" alt="Kacha 90-9-1 Frosted Studio Floating Toolbar" width="100%" />
+
+### 2. Concentric Gallery Mockup &amp; Beautify Studio
+Wrap raw screenshots in curated gradient or minimal backdrops, social aspect ratios, window chrome rims, cool air shadows, and custom watermarks inside a tactile porcelain studio.
+
+<img src="docs/images/preview-beautify.png" alt="Kacha Beautify Mockup Studio" width="100%" />
+
+### 3. Multimodal AI Workspace &amp; Ask-Screenshot Copilot
+Translate screenshots in-place, reconstruct Markdown/Word documents, extract Excel/CSV tables and LaTeX formulas, or chat multi-turn with your screenshot via BYOK or 100% offline local Ollama.
+
+<img src="docs/images/preview-ai.png" alt="Kacha Multimodal AI Workspace & Copilot" width="100%" />
+
+### 4. Porcelain Preferences &amp; Live Tactile Keycap Recorder
+Customize single-hand global shortcuts (`⌥ 1` – `⌥ 6` / `Alt + 1` – `Alt + 6`), BYOK/Ollama providers, Luhn-verified privacy redaction rules, and vendor-free cross-device sync.
+
+<img src="docs/images/preview-settings.png" alt="Kacha Porcelain Preferences & Keycap Recorder" width="100%" />
 
 ---
 
@@ -164,7 +189,7 @@ flowchart TB
 ```bash
 swift test
 ./scripts/build-app.sh release universal   # or arm64 / x86_64
-./scripts/package-release.sh 0.2.0 all
+./scripts/package-release.sh 0.4.0 all
 ```
 
 ### Windows (x64)

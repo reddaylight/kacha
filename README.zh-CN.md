@@ -24,12 +24,37 @@
 
   <p>
     <a href="#快速安装"><strong>快速下载</strong></a> ·
+    <a href="#实机界面预览"><strong>界面预览</strong></a> ·
     <a href="#核心功能与使用场景"><strong>功能场景</strong></a> ·
     <a href="#ai-引擎配置"><strong>BYOK / 本地 Ollama</strong></a> ·
     <a href="#默认快捷键"><strong>快捷键</strong></a> ·
     <a href="#跨平台双原生架构"><strong>技术架构</strong></a>
   </p>
 </div>
+
+---
+
+## 实机界面预览
+
+### 1. CleanShot X 级 90-9-1 极简磨砂悬浮截图栏
+告别传统截图工具花花绿绿的彩虹按钮，采用单一同心圆暗色磨砂玻璃坞（外 `16px` / 内 `10px`）：上排整合矢量标注、智能去杂物擦除与单点色彩粗细弹出舱；下排以克制银白胶囊承载打码、美化、离线 OCR、翻译、AI 套件、长截图、录屏与贴图，全场仅保留右侧唯一纯白高对比 `✓ 复制` 主按钮。
+
+<img src="docs/images/preview-toolbar.png" alt="Kacha 90-9-1 极简磨砂悬浮截图栏" width="100%" />
+
+### 2. 同心圆瓷白画廊 — 样机美化套壳工作室
+内置 7 套高质感渐变/极简背景预设、多画幅比例、毛玻璃微光窗口描边与冷调空气阴影，一键生成可直接发博客或社交媒体的高颜值样机图。
+
+<img src="docs/images/preview-beautify.png" alt="Kacha 样机美化套壳工作室" width="100%" />
+
+### 3. 多模态 AI 视觉工作台 &amp; 问截图副驾驶
+支持截图就地采色译文替换、论文文档转 Markdown/Word、财务表格转 Excel/CSV、复杂公式转 LaTeX，以及围绕当前截图的多轮 AI 问答（支持自带 Key 或 100% 本地离线 Ollama）。
+
+<img src="docs/images/preview-ai.png" alt="Kacha AI 视觉工作台与副驾驶" width="100%" />
+
+### 4. 清透器物风偏好设置 &amp; 实体键帽实时录制
+单色触感侧边栏搭配实体键帽快捷键录制器（默认 `⌥ 1` ~ `⌥ 6` 单手直达，点击即可改绑），支持多服务商 AI 管理、Luhn 隐私打码规则与多端无锁配置同步。
+
+<img src="docs/images/preview-settings.png" alt="Kacha 清透瓷白偏好设置与键帽快捷键录制" width="100%" />
 
 ---
 
@@ -163,7 +188,7 @@ flowchart TB
 ```bash
 swift test
 ./scripts/build-app.sh release universal   # 可选 arm64 / x86_64 / universal
-./scripts/package-release.sh 0.2.0 all
+./scripts/package-release.sh 0.4.0 all
 ```
 
 ### Windows (x64)
