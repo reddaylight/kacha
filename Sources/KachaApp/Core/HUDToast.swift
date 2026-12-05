@@ -9,40 +9,40 @@ public final class HUDToast {
     private init() {}
 
     @MainActor
-    public func show(_ message: String, icon: String = "checkmark.circle.fill", duration: TimeInterval = 1.9) {
+    public func show(_ message: String, icon: String = "checkmark", duration: TimeInterval = 1.9) {
         hideWorkItem?.cancel()
 
-        let content = HStack(spacing: 10) {
+        let content = HStack(spacing: 9) {
             ZStack {
                 Circle()
-                    .fill(KachaTheme.pillAccentGradient)
-                    .frame(width: 22, height: 22)
+                    .fill(Color.white.opacity(0.16))
+                    .frame(width: 20, height: 20)
                 Image(systemName: icon)
-                    .font(.system(size: 11.5, weight: .bold))
+                    .font(.system(size: 10.5, weight: .bold))
                     .foregroundColor(.white)
             }
             Text(message)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundColor(.white)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundColor(.white.opacity(0.95))
         }
         .padding(.leading, 10)
-        .padding(.trailing, 16)
+        .padding(.trailing, 15)
         .padding(.vertical, 8)
         .background(
             ZStack {
                 VisualEffectGlass(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: 20)
                 Capsule()
-                    .fill(Color(nsColor: NSColor(calibratedRed: 0.07, green: 0.08, blue: 0.12, alpha: 0.72)))
+                    .fill(Color(nsColor: NSColor(calibratedRed: 0.06, green: 0.07, blue: 0.10, alpha: 0.84)))
                 Capsule()
                     .strokeBorder(KachaTheme.specularBorder, lineWidth: 1)
             }
         )
-        .shadow(color: .black.opacity(0.38), radius: 18, y: 6)
+        .shadow(color: .black.opacity(0.32), radius: 16, y: 6)
         .padding(10)
 
         let hosting = NSHostingView(rootView: content)
         let fitting = hosting.fittingSize
-        let size = NSSize(width: max(150, fitting.width), height: max(56, fitting.height))
+        let size = NSSize(width: max(150, fitting.width), height: max(54, fitting.height))
 
         let screen = NSScreen.main ?? NSScreen.screens.first
         let screenFrame = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)

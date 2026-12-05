@@ -5,6 +5,8 @@ import KachaCore
 public final class OCRResultWindowController {
     private var window: NSWindow?
 
+    public init() {}
+
     @MainActor
     public func show(
         image: CGImage,
@@ -12,9 +14,11 @@ public final class OCRResultWindowController {
     ) {
         let host = NSHostingController(rootView: OCRResultView(image: image, onOpenProAI: onOpenProAI))
         let win = NSWindow(contentViewController: host)
-        win.title = "Kacha — 离线 OCR 与条码识别"
-        win.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-        win.setContentSize(NSSize(width: 820, height: 540))
+        win.title = "Kacha · 离线 OCR 与条码提取"
+        win.titlebarAppearsTransparent = true
+        win.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
+        win.backgroundColor = NSColor(calibratedRed: 0.965, green: 0.969, blue: 0.980, alpha: 1.0)
+        win.setContentSize(NSSize(width: 860, height: 560))
         win.center()
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -22,9 +26,9 @@ public final class OCRResultWindowController {
     }
 }
 
-private struct OCRResultView: View {
-    let image: CGImage
-    let onOpenProAI: (CGImage, ProAITaskMode) -> Void
+public struct OCRResultView: View {
+    public let image: CGImage
+    public let onOpenProAI: (CGImage, ProAITaskMode) -> Void
 
     @State private var isLoading = true
     @State private var text: String = ""
@@ -33,16 +37,28 @@ private struct OCRResultView: View {
     @State private var blockCount: Int = 0
     @State private var errorMsg: String?
 
-    var body: some View {
-        HSplitView {
-            // Left: Screenshot Preview
-            VStack(spacing: 10) {
-                Image(nsImage: NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height)))
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.black.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+    public init(
+        image: CGImage,
+        onOpenProAI: @escaping (CGImage, ProAITaskMode) -> Void
+    ) {
+        self.image = image
+        self.onOpenProAI = onOpenProAI
+    }
+
+    public var body: some View {
+        HStack(spacing: 16) {
+            // Left: Concentric Source Image Card + Quiet Handoff Pills
+            VStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(KachaTheme.recessedBg.opacity(0.7))
+                    Image(nsImage: NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height)))
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .padding(14)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 HStack(spacing: 8) {
                     Button {
@@ -50,31 +66,42 @@ private struct OCRResultView: View {
                     } label: {
                         Label("AI 翻译", systemImage: "globe")
                     }
+                    .buttonStyle(KachaSecondaryButtonStyle(compact: true))
+
                     Button {
                         onOpenProAI(image, .tableCSV)
                     } label: {
                         Label("转表格", systemImage: "tablecells")
                     }
+                    .buttonStyle(KachaSecondaryButtonStyle(compact: true))
+
                     Button {
                         onOpenProAI(image, .askCopilot)
                     } label: {
                         Label("问 AI", systemImage: "sparkles")
                     }
+                    .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                 }
-                .controlSize(.small)
             }
-            .padding(14)
-            .frame(minWidth: 280)
+            .padding(12)
+            .frame(width: 320)
+            .kachaConcentricCard(cornerRadius: 20)
 
-            // Right: Recognized Text & Barcodes
-            VStack(alignment: .leading, spacing: 10) {
+            // Right: Editorial Text Sheet
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     if isLoading {
                         ProgressView().scaleEffect(0.7)
-                        Text("正在本地离线识别...").font(.headline)
+                        Text("正在本地离线提取文字…")
+                            .font(.system(size: 13.5, weight: .semibold))
                     } else {
-                        Label("识别完成 (\(blockCount) 段 · \(durationMs) ms)", systemImage: "text.viewfinder")
-                            .font(.headline)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("提取文本结果")
+                                .font(.system(size: 14, weight: .semibold))
+                            Text("\(blockCount) 个段落 · 耗时 \(durationMs) ms")
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundColor(KachaTheme.textMuted)
+                        }
                     }
                     Spacer()
                     Button {
@@ -83,29 +110,31 @@ private struct OCRResultView: View {
                     } label: {
                         Label("复制全文", systemImage: "doc.on.doc")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(KachaPrimaryButtonStyle(compact: true))
                     .disabled(text.isEmpty)
                 }
 
                 if let errorMsg {
-                    Text(errorMsg).foregroundColor(.red).font(.caption)
+                    Text(errorMsg)
+                        .foregroundColor(KachaTheme.brandRose)
+                        .font(.system(size: 12))
                 }
 
                 if !barcodes.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("检测到二维码 / 工业条码 (\(barcodes.count))")
-                            .font(.caption.bold())
-                            .foregroundColor(.accentColor)
+                        Text("检测到条码 / 二维码 (\(barcodes.count))")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(KachaTheme.textSecondary)
                         ForEach(barcodes) { code in
-                            HStack {
-                                Text("[\(code.symbology)]")
-                                    .font(.caption2.monospaced())
-                                    .padding(.horizontal, 5)
+                            HStack(spacing: 8) {
+                                Text(code.symbology)
+                                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                    .foregroundColor(KachaTheme.textSecondary)
+                                    .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
-                                    .background(Color.accentColor.opacity(0.15))
-                                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                                    .background(Capsule().fill(KachaTheme.recessedBg))
                                 Text(code.payload)
-                                    .font(.caption.monospaced())
+                                    .font(.system(size: 12, design: .monospaced))
                                     .lineLimit(1)
                                     .textSelection(.enabled)
                                 Spacer()
@@ -113,29 +142,30 @@ private struct OCRResultView: View {
                                     ExportService.copyTextToPasteboard(code.payload)
                                     HUDToast.shared.show("已复制条码内容")
                                 }
-                                .controlSize(.mini)
-                                if let url = URL(string: code.payload), url.scheme?.hasPrefix("http") == true {
-                                    Button("打开") { NSWorkspace.shared.open(url) }
-                                        .controlSize(.mini)
-                                }
+                                .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                             }
-                            .padding(6)
-                            .background(Color(nsColor: .controlBackgroundColor))
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .padding(8)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(KachaTheme.recessedBg.opacity(0.6)))
                         }
                     }
                 }
 
                 TextEditor(text: $text)
                     .font(.system(size: 13.5))
-                    .padding(6)
-                    .background(Color(nsColor: .textBackgroundColor))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.25), lineWidth: 1))
+                    .scrollContentBackground(.hidden)
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(KachaTheme.recessedBg.opacity(0.65))
+                    )
             }
-            .padding(14)
-            .frame(minWidth: 340)
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .kachaConcentricCard(cornerRadius: 20)
         }
+        .padding(.top, 38)
+        .padding([.horizontal, .bottom], 18)
+        .background(KachaTheme.canvasBg.ignoresSafeArea())
         .task {
             do {
                 let res = try await VisionOCREngine.shared.recognize(

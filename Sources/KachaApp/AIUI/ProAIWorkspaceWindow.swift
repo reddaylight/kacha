@@ -2,9 +2,11 @@ import AppKit
 import SwiftUI
 import KachaCore
 
-/// Unified Multimodal AI Workspace & Ask-Screenshot Copilot.
+/// Unified Multimodal AI Workspace & Ask-Screenshot Copilot — 2026 Gallery Edition.
 public final class ProAIWorkspaceWindowController {
     private var window: NSWindow?
+
+    public init() {}
 
     @MainActor
     public func show(
@@ -23,9 +25,11 @@ public final class ProAIWorkspaceWindowController {
         )
         let host = NSHostingController(rootView: view)
         let win = NSWindow(contentViewController: host)
-        win.title = "Kacha AI Pro 工作台 — \(initialMode.displayName)"
-        win.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-        win.setContentSize(NSSize(width: 980, height: 660))
+        win.title = "Kacha · AI 视觉工作台"
+        win.titlebarAppearsTransparent = true
+        win.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
+        win.backgroundColor = NSColor(calibratedRed: 0.965, green: 0.969, blue: 0.980, alpha: 1.0)
+        win.setContentSize(NSSize(width: 1020, height: 680))
         win.center()
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -33,11 +37,11 @@ public final class ProAIWorkspaceWindowController {
     }
 }
 
-private struct ProAIWorkspaceView: View {
-    let image: CGImage
-    let sourcePin: PinWindowController?
-    let onPinImage: (CGImage) -> Void
-    let onOpenSettings: () -> Void
+public struct ProAIWorkspaceView: View {
+    public let image: CGImage
+    public let sourcePin: PinWindowController?
+    public let onPinImage: (CGImage) -> Void
+    public let onOpenSettings: () -> Void
 
     @ObservedObject private var configStore = ConfigStore.shared
     @State private var mode: ProAITaskMode
@@ -50,16 +54,15 @@ private struct ProAIWorkspaceView: View {
     @State private var showInPlacePreview = true
     @State private var errorMessage: String?
 
-    // Copilot state
     @State private var copilotMessages: [CopilotMessage] = []
     @State private var copilotInput: String = ""
 
     private let languages = ["简体中文", "English", "日本語", "한국어", "Français", "Deutsch", "Español"]
 
-    init(
+    public init(
         image: CGImage,
         initialMode: ProAITaskMode,
-        sourcePin: PinWindowController?,
+        sourcePin: PinWindowController? = nil,
         onPinImage: @escaping (CGImage) -> Void,
         onOpenSettings: @escaping () -> Void
     ) {
@@ -77,18 +80,40 @@ private struct ProAIWorkspaceView: View {
         return configStore.config.activeProvider
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            // Top bar: Mode selector + BYOK provider picker + action button
+    public var body: some View {
+        VStack(spacing: 14) {
+            // Top Studio Capsule Bar: Recessed Mode Tabs + Model Selector
             HStack(spacing: 10) {
-                Picker("功能", selection: $mode) {
+                HStack(spacing: 3) {
                     ForEach(ProAITaskMode.allCases) { m in
-                        Label(m.displayName, systemImage: m.symbolName).tag(m)
+                        let active = mode == m
+                        Button {
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                mode = m
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: m.symbolName)
+                                    .font(.system(size: 11.5, weight: active ? .semibold : .regular))
+                                Text(shortTabLabel(for: m))
+                                    .font(.system(size: 12, weight: active ? .semibold : .medium))
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(active ? .primary : KachaTheme.textSecondary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(active ? KachaTheme.cardBg : Color.clear)
+                                    .shadow(color: active ? Color.black.opacity(0.05) : .clear, radius: 5, y: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .fixedSize()
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 560)
+                .padding(3)
+                .background(Capsule(style: .continuous).fill(KachaTheme.recessedBg))
 
                 Spacer()
 
@@ -97,7 +122,7 @@ private struct ProAIWorkspaceView: View {
                     set: { selectedProviderID = $0 }
                 )) {
                     ForEach(configStore.config.providers) { p in
-                        Text("\(p.name) (\(p.model))").tag(p.id)
+                        Text("\(p.name) · \(p.model)").tag(p.id)
                     }
                 }
                 .labelsHidden()
@@ -106,33 +131,36 @@ private struct ProAIWorkspaceView: View {
                 Button {
                     onOpenSettings()
                 } label: {
-                    Image(systemName: "gearshape")
+                    Image(systemName: "slider.horizontal.3")
                 }
+                .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                 .help("配置 API Key 或本地 Ollama")
             }
-            .padding(12)
-            .background(Color(nsColor: .windowBackgroundColor))
 
-            Divider()
-
-            HSplitView {
-                // Left Pane: Original / In-Place Translated Image Preview
-                VStack(spacing: 10) {
+            // 2-Pane Concentric Workspace
+            HStack(spacing: 16) {
+                // Left Pane: Concentric Image Vitrine
+                VStack(spacing: 12) {
                     if mode == .translate && inPlaceTranslatedImage != nil {
                         Picker("预览", selection: $showInPlacePreview) {
-                            Text("就地译文替换 (Pro)").tag(true)
+                            Text("就地译文替换").tag(true)
                             Text("原始截图").tag(false)
                         }
                         .pickerStyle(.segmented)
+                        .labelsHidden()
                     }
 
                     let previewCG = (mode == .translate && showInPlacePreview) ? (inPlaceTranslatedImage ?? image) : image
-                    Image(nsImage: NSImage(cgImage: previewCG, size: NSSize(width: previewCG.width, height: previewCG.height)))
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.black.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(KachaTheme.recessedBg.opacity(0.65))
+                        Image(nsImage: NSImage(cgImage: previewCG, size: NSSize(width: previewCG.width, height: previewCG.height)))
+                            .resizable()
+                            .scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .padding(16)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                     if mode == .translate, let rendered = inPlaceTranslatedImage {
                         HStack(spacing: 8) {
@@ -142,29 +170,31 @@ private struct ProAIWorkspaceView: View {
                             } label: {
                                 Label("复制译文图", systemImage: "doc.on.doc")
                             }
+                            .buttonStyle(KachaSecondaryButtonStyle(compact: true))
+
                             if let pin = sourcePin {
                                 Button {
                                     pin.applyInPlaceTranslation(rendered)
                                 } label: {
-                                    Label("应用到当前贴图", systemImage: "pin.fill")
+                                    Label("应用到贴图", systemImage: "pin")
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(KachaPrimaryButtonStyle(compact: true))
                             } else {
                                 Button {
                                     onPinImage(rendered)
                                 } label: {
-                                    Label("贴出译文图", systemImage: "pin.fill")
+                                    Label("贴出译文图", systemImage: "pin")
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(KachaPrimaryButtonStyle(compact: true))
                             }
                         }
-                        .controlSize(.small)
                     }
                 }
-                .padding(14)
-                .frame(minWidth: 320, idealWidth: 420)
+                .padding(12)
+                .frame(width: 390)
+                .kachaConcentricCard(cornerRadius: 20)
 
-                // Right Pane: Mode-specific Pro Workspace
+                // Right Pane: Concentric AI Sheet / Copilot Conversation
                 VStack(alignment: .leading, spacing: 12) {
                     if mode == .askCopilot {
                         copilotPane
@@ -172,10 +202,14 @@ private struct ProAIWorkspaceView: View {
                         structuredRecognitionPane
                     }
                 }
-                .padding(14)
-                .frame(minWidth: 400)
+                .padding(18)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .kachaConcentricCard(cornerRadius: 20)
             }
         }
+        .padding(.top, 38)
+        .padding([.horizontal, .bottom], 18)
+        .background(KachaTheme.canvasBg.ignoresSafeArea())
         .task(id: mode) {
             if mode != .askCopilot {
                 await runCurrentTask()
@@ -187,9 +221,9 @@ private struct ProAIWorkspaceView: View {
     private var structuredRecognitionPane: some View {
         HStack {
             if mode == .translate {
-                Text("目标语言:")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                Text("目标语言")
+                    .font(.system(size: 12))
+                    .foregroundColor(KachaTheme.textSecondary)
                 Picker("", selection: $targetLanguage) {
                     ForEach(languages, id: \.self) { lang in
                         Text(lang).tag(lang)
@@ -202,16 +236,17 @@ private struct ProAIWorkspaceView: View {
             Button {
                 Task { await runCurrentTask() }
             } label: {
-                Label(isRunning ? "识别中..." : "重新执行", systemImage: "arrow.clockwise")
+                Label(isRunning ? "识别中…" : "重新执行", systemImage: "arrow.clockwise")
             }
+            .buttonStyle(KachaSecondaryButtonStyle(compact: true))
             .disabled(isRunning)
 
             Spacer()
 
             if let res = result {
                 Text("\(res.durationMs) ms")
-                    .font(.caption.monospacedDigit())
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundColor(KachaTheme.textMuted)
             }
         }
 
@@ -219,46 +254,42 @@ private struct ProAIWorkspaceView: View {
             VStack(spacing: 12) {
                 Spacer()
                 ProgressView()
-                Text("正在调用 \(activeProvider?.name ?? "AI 引擎") 执行「\(mode.displayName)」...")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                Text("正在调用 \(activeProvider?.name ?? "AI 引擎") 执行「\(mode.displayName)」…")
+                    .font(.system(size: 13))
+                    .foregroundColor(KachaTheme.textSecondary)
                 Spacer()
             }
             .frame(maxWidth: .infinity)
         } else if let errorMessage {
             VStack(alignment: .leading, spacing: 12) {
-                Label("无法执行 AI 识别", systemImage: "exclamationmark.triangle.fill")
-                    .font(.headline)
-                    .foregroundColor(.orange)
+                Text("尚未连接视觉模型")
+                    .font(.system(size: 14, weight: .semibold))
                 Text(errorMessage)
-                    .font(.body)
+                    .font(.system(size: 12.5))
+                    .foregroundColor(KachaTheme.textSecondary)
                     .textSelection(.enabled)
-                HStack {
-                    Button("打开 AI 引擎配置 (填 API Key 或选 Ollama)") {
+                HStack(spacing: 8) {
+                    Button("配置 API Key 或本地 Ollama") {
                         onOpenSettings()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(KachaPrimaryButtonStyle(compact: true))
                     Button("重试") {
                         Task { await runCurrentTask() }
                     }
+                    .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                 }
-                Spacer()
             }
-            .padding()
-            .background(Color.orange.opacity(0.08))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KachaTheme.recessedBg))
+            Spacer()
         } else if let res = result {
             switch mode {
-            case .translate:
-                translateResultView(res)
-            case .documentMarkdown:
-                documentResultView(res)
-            case .tableCSV:
-                tableResultView(res)
-            case .formulaLaTeX:
-                formulaResultView(res)
-            case .askCopilot:
-                EmptyView()
+            case .translate: translateResultView(res)
+            case .documentMarkdown: documentResultView(res)
+            case .tableCSV: tableResultView(res)
+            case .formulaLaTeX: formulaResultView(res)
+            case .askCopilot: EmptyView()
             }
         } else {
             Spacer()
@@ -268,7 +299,8 @@ private struct ProAIWorkspaceView: View {
     @ViewBuilder
     private func translateResultView(_ res: StructuredAIResult) -> some View {
         HStack {
-            Text("翻译结果 (\(targetLanguage))").font(.headline)
+            Text("翻译结果 · \(targetLanguage)")
+                .font(.system(size: 13.5, weight: .semibold))
             Spacer()
             Button {
                 ExportService.copyTextToPasteboard(res.primaryOutput)
@@ -276,84 +308,84 @@ private struct ProAIWorkspaceView: View {
             } label: {
                 Label("复制译文", systemImage: "doc.on.doc")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+            .buttonStyle(KachaPrimaryButtonStyle(compact: true))
         }
 
         TextEditor(text: .constant(res.primaryOutput))
-            .font(.system(size: 14))
-            .padding(6)
-            .background(Color(nsColor: .textBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .font(.system(size: 13.5))
+            .scrollContentBackground(.hidden)
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KachaTheme.recessedBg.opacity(0.65)))
 
         if !res.secondaryOutput.isEmpty {
-            Text("OCR 原文对照").font(.caption.bold()).foregroundColor(.secondary)
+            Text("OCR 原文对照")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(KachaTheme.textMuted)
             ScrollView {
                 Text(res.secondaryOutput)
                     .font(.system(size: 12.5))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(KachaTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
-                    .padding(8)
+                    .padding(10)
             }
-            .frame(maxHeight: 150)
-            .background(Color(nsColor: .controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .frame(maxHeight: 140)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(KachaTheme.recessedBg.opacity(0.45)))
         }
     }
 
     @ViewBuilder
     private func documentResultView(_ res: StructuredAIResult) -> some View {
-        HStack {
-            Text("文档重构 (Markdown / Word)").font(.headline)
+        HStack(spacing: 8) {
+            Text("文档重构")
+                .font(.system(size: 13.5, weight: .semibold))
             Spacer()
+            Button("导出 .md") {
+                saveTextFile(res.primaryOutput, defaultName: "Kacha_Document.md")
+            }
+            .buttonStyle(KachaSecondaryButtonStyle(compact: true))
+
+            Button("导出 .doc") {
+                saveTextFile(res.secondaryOutput, defaultName: "Kacha_Document.doc")
+            }
+            .buttonStyle(KachaSecondaryButtonStyle(compact: true))
+
             Button("复制 Markdown") {
                 ExportService.copyTextToPasteboard(res.primaryOutput)
                 HUDToast.shared.show("已复制 Markdown")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-
-            Button("导出 .md") {
-                saveTextFile(res.primaryOutput, defaultName: "Kacha_Document.md")
-            }
-            .controlSize(.small)
-
-            Button("导出 Word (.doc)") {
-                saveTextFile(res.secondaryOutput, defaultName: "Kacha_Document.doc")
-            }
-            .controlSize(.small)
+            .buttonStyle(KachaPrimaryButtonStyle(compact: true))
         }
 
         TextEditor(text: .constant(res.primaryOutput))
             .font(.system(size: 13, design: .monospaced))
-            .padding(6)
-            .background(Color(nsColor: .textBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .scrollContentBackground(.hidden)
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KachaTheme.recessedBg.opacity(0.65)))
     }
 
     @ViewBuilder
     private func tableResultView(_ res: StructuredAIResult) -> some View {
-        HStack {
-            Text("表格识别 (\(res.tableRows.count) 行)").font(.headline)
+        HStack(spacing: 8) {
+            Text("表格提取 (\(res.tableRows.count) 行)")
+                .font(.system(size: 13.5, weight: .semibold))
             Spacer()
-            Button("复制 Excel (TSV)") {
-                ExportService.copyTextToPasteboard(ProAIServices.rowsToTSV(res.tableRows))
-                HUDToast.shared.show("已复制 TSV，可直接粘贴到 Excel / Numbers")
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-
             Button("复制 Markdown") {
                 ExportService.copyTextToPasteboard(res.secondaryOutput)
                 HUDToast.shared.show("已复制 Markdown 表格")
             }
-            .controlSize(.small)
+            .buttonStyle(KachaSecondaryButtonStyle(compact: true))
 
             Button("导出 CSV") {
                 saveTextFile(res.primaryOutput, defaultName: "Kacha_Table.csv")
             }
-            .controlSize(.small)
+            .buttonStyle(KachaSecondaryButtonStyle(compact: true))
+
+            Button("复制 Excel (TSV)") {
+                ExportService.copyTextToPasteboard(ProAIServices.rowsToTSV(res.tableRows))
+                HUDToast.shared.show("已复制 TSV，可直接粘贴到 Excel / Numbers")
+            }
+            .buttonStyle(KachaPrimaryButtonStyle(compact: true))
         }
 
         if !res.tableRows.isEmpty {
@@ -363,115 +395,120 @@ private struct ProAIWorkspaceView: View {
                         HStack(spacing: 0) {
                             ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
                                 Text(cell)
-                                    .font(.system(size: 12.5, weight: rowIdx == 0 ? .bold : .regular))
+                                    .font(.system(size: 12.5, weight: rowIdx == 0 ? .semibold : .regular))
                                     .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .frame(minWidth: 90, alignment: .leading)
-                                    .background(rowIdx == 0 ? Color.accentColor.opacity(0.14) : (rowIdx % 2 == 0 ? Color.clear : Color.gray.opacity(0.06)))
-                                    .border(Color.gray.opacity(0.22), width: 0.5)
+                                    .padding(.vertical, 7)
+                                    .frame(minWidth: 92, alignment: .leading)
+                                    .background(rowIdx == 0 ? KachaTheme.recessedBg : Color.clear)
+                                    .border(KachaTheme.hairlineBorder, width: 0.5)
                                     .textSelection(.enabled)
                             }
                         }
                     }
                 }
             }
-            .background(Color(nsColor: .textBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         } else {
             TextEditor(text: .constant(res.primaryOutput))
                 .font(.system(size: 13, design: .monospaced))
+                .scrollContentBackground(.hidden)
         }
     }
 
     @ViewBuilder
     private func formulaResultView(_ res: StructuredAIResult) -> some View {
-        HStack {
-            Text("LaTeX 公式识别").font(.headline)
+        HStack(spacing: 8) {
+            Text("LaTeX 公式提取")
+                .font(.system(size: 13.5, weight: .semibold))
             Spacer()
+            Button("复制公式块") {
+                ExportService.copyTextToPasteboard("$$\n\(res.primaryOutput)\n$$")
+                HUDToast.shared.show("已复制 Markdown 公式块")
+            }
+            .buttonStyle(KachaSecondaryButtonStyle(compact: true))
+
             Button("复制纯 LaTeX") {
                 ExportService.copyTextToPasteboard(res.primaryOutput)
                 HUDToast.shared.show("已复制 LaTeX 代码")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-
-            Button("复制 $$ 公式块") {
-                ExportService.copyTextToPasteboard("$$\n\(res.primaryOutput)\n$$")
-                HUDToast.shared.show("已复制 Markdown 公式块")
-            }
-            .controlSize(.small)
+            .buttonStyle(KachaPrimaryButtonStyle(compact: true))
         }
 
         TextEditor(text: .constant(res.primaryOutput))
-            .font(.system(size: 15, design: .monospaced))
-            .frame(minHeight: 160)
-            .padding(8)
-            .background(Color(nsColor: .textBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .font(.system(size: 14.5, design: .monospaced))
+            .scrollContentBackground(.hidden)
+            .frame(minHeight: 150)
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KachaTheme.recessedBg.opacity(0.65)))
 
         if !res.secondaryOutput.isEmpty {
-            Text("公式说明").font(.caption.bold()).foregroundColor(.secondary)
+            Text("公式说明")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(KachaTheme.textMuted)
             Text(res.secondaryOutput)
-                .font(.body)
+                .font(.system(size: 13))
                 .textSelection(.enabled)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(nsColor: .controlBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(KachaTheme.recessedBg.opacity(0.5)))
         }
         Spacer()
     }
 
-    // MARK: - Innovation: Ask Screenshot AI Copilot
+    // MARK: - Ask Screenshot AI Copilot
 
     private var copilotPane: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("问截图 AI 副驾驶").font(.headline)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("问截图 AI 副驾驶")
+                .font(.system(size: 14, weight: .semibold))
 
-            // Quick prompt chips
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: 7) {
                     ForEach([
-                        "解释这张截图的核心内容",
-                        "分析报错原因并给出修复方案",
-                        "提炼待办事项清单",
-                        "把图里的代码重写得更优雅",
-                        "审查界面设计与文案问题"
+                        "解释截图核心内容",
+                        "分析报错并给修复方案",
+                        "提炼待办事项",
+                        "优化图中的代码",
+                        "审查界面设计与文案"
                     ], id: \.self) { prompt in
                         Button(prompt) {
                             copilotInput = prompt
                             Task { await sendCopilotMessage() }
                         }
-                        .controlSize(.small)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                     }
                 }
             }
 
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.caption)
-                    .foregroundColor(.orange)
-                    .padding(8)
-                    .background(Color.orange.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .font(.system(size: 12))
+                    .foregroundColor(KachaTheme.brandAmber)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(KachaTheme.brandAmber.opacity(0.10)))
             }
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if copilotMessages.isEmpty {
-                        Text("点击上方快捷指令，或直接输入关于这张截图的任何问题。")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .padding(.top, 24)
+                        VStack(spacing: 8) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 24, weight: .light))
+                                .foregroundColor(KachaTheme.textMuted)
+                            Text("点击上方快捷指令，或直接围绕当前截图提问")
+                                .font(.system(size: 12.5))
+                                .foregroundColor(KachaTheme.textMuted)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 48)
                     }
                     ForEach(copilotMessages) { msg in
                         HStack {
-                            if msg.role == .user { Spacer(minLength: 40) }
-                            VStack(alignment: .leading, spacing: 4) {
+                            if msg.role == .user { Spacer(minLength: 44) }
+                            VStack(alignment: .leading, spacing: 5) {
                                 Text(msg.role == .user ? "你" : "Kacha AI")
-                                    .font(.caption2.bold())
-                                    .foregroundColor(.secondary)
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundColor(KachaTheme.textMuted)
                                 Text(msg.content)
                                     .font(.system(size: 13.5))
                                     .textSelection(.enabled)
@@ -481,38 +518,46 @@ private struct ProAIWorkspaceView: View {
                                         HUDToast.shared.show("已复制 AI 回答")
                                     }
                                     .buttonStyle(.plain)
-                                    .font(.caption2)
-                                    .foregroundColor(.accentColor)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(KachaTheme.accentCobalt)
                                 }
                             }
-                            .padding(10)
-                            .background(msg.role == .user ? Color.accentColor.opacity(0.18) : Color(nsColor: .controlBackgroundColor))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                            if msg.role == .assistant { Spacer(minLength: 40) }
+                            .padding(12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(msg.role == .user ? KachaTheme.accentCobalt.opacity(0.10) : KachaTheme.recessedBg)
+                            )
+                            if msg.role == .assistant { Spacer(minLength: 44) }
                         }
                     }
                 }
                 .padding(.vertical, 6)
             }
 
+            // Borderless Recessed Composer Capsule
             HStack(spacing: 8) {
-                TextField("针对截图提问（回车发送）...", text: $copilotInput)
-                    .textFieldStyle(.roundedBorder)
+                TextField("针对当前截图提问（Enter 发送）…", text: $copilotInput)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .padding(.leading, 8)
                     .onSubmit {
                         Task { await sendCopilotMessage() }
                     }
+
                 Button {
                     Task { await sendCopilotMessage() }
                 } label: {
                     if isRunning {
                         ProgressView().scaleEffect(0.6)
                     } else {
-                        Label("发送", systemImage: "paperplane.fill")
+                        Text("发送")
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(KachaPrimaryButtonStyle(compact: true))
                 .disabled(isRunning || copilotInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            .padding(6)
+            .background(Capsule(style: .continuous).fill(KachaTheme.recessedBg))
         }
     }
 
@@ -594,6 +639,16 @@ private struct ProAIWorkspaceView: View {
                 self.errorMessage = error.localizedDescription
                 self.isRunning = false
             }
+        }
+    }
+
+    private func shortTabLabel(for m: ProAITaskMode) -> String {
+        switch m {
+        case .translate: return "AI 翻译"
+        case .documentMarkdown: return "文档 Markdown"
+        case .tableCSV: return "表格 CSV"
+        case .formulaLaTeX: return "LaTeX 公式"
+        case .askCopilot: return "AI 副驾驶"
         }
     }
 

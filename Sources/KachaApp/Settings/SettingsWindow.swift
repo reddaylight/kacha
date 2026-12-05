@@ -6,6 +6,8 @@ import KachaCore
 public final class SettingsWindowController {
     private var window: NSWindow?
 
+    public init() {}
+
     @MainActor
     public func show() {
         if let existing = window {
@@ -18,7 +20,8 @@ public final class SettingsWindowController {
         win.title = "Kacha 偏好设置"
         win.titlebarAppearsTransparent = true
         win.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
-        win.setContentSize(NSSize(width: 800, height: 580))
+        win.backgroundColor = NSColor(calibratedRed: 0.965, green: 0.969, blue: 0.980, alpha: 1.0)
+        win.setContentSize(NSSize(width: 820, height: 590))
         win.center()
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -46,47 +49,39 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .about: return "camera.aperture"
         }
     }
-
-    var badgeColor: Color {
-        switch self {
-        case .general: return KachaTheme.brandIndigo
-        case .ai: return KachaTheme.brandViolet
-        case .recording: return KachaTheme.brandRose
-        case .privacy: return KachaTheme.brandAmber
-        case .sync: return KachaTheme.brandCyan
-        case .about: return KachaTheme.brandEmerald
-        }
-    }
 }
 
-private struct SettingsRootView: View {
+public struct SettingsRootView: View {
     @ObservedObject private var store = ConfigStore.shared
     @State private var selectedSection: SettingsSection = .general
 
-    var body: some View {
+    public init() {}
+
+    public var body: some View {
         HStack(spacing: 0) {
-            // Sleek macOS Translucent Sidebar
-            VStack(alignment: .leading, spacing: 6) {
+            // Quiet Tactile Porcelain Sidebar — Zero Rainbow Icon Pollution
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 10) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(KachaTheme.brandGradient)
-                            .frame(width: 32, height: 32)
+                            .fill(KachaTheme.titaniumInk)
+                            .frame(width: 30, height: 30)
                         Image(systemName: "camera.aperture")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(.white)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(KachaTheme.titaniumContrastFg)
                     }
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Kacha 咔嚓")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                        Text("v0.2 · Open Source")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .tracking(-0.2)
+                        Text("v0.4 · Studio Edition")
                             .font(.system(size: 10.5))
-                            .foregroundColor(.secondary)
+                            .foregroundColor(KachaTheme.textMuted)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 34)
-                .padding(.bottom, 12)
+                .padding(.horizontal, 16)
+                .padding(.top, 38)
+                .padding(.bottom, 14)
 
                 ForEach(SettingsSection.allCases) { section in
                     let isSelected = selectedSection == section
@@ -95,30 +90,34 @@ private struct SettingsRootView: View {
                             selectedSection = section
                         }
                     } label: {
+                        // Concentric Sidebar Item: Outer R=11 = Padding 4 + Badge R=7
                         HStack(spacing: 10) {
-                            SidebarIconBadge(symbol: section.symbol, color: section.badgeColor)
+                            SidebarIconBadge(symbol: section.symbol, isSelected: isSelected)
                             Text(section.rawValue)
-                                .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                                .foregroundColor(isSelected ? .primary : .secondary)
+                                .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
+                                .foregroundColor(isSelected ? .primary : KachaTheme.textSecondary)
                             Spacer()
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
                         .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(isSelected ? KachaTheme.cardBg : Color.clear)
+                                .shadow(color: isSelected ? Color.black.opacity(0.04) : .clear, radius: 6, y: 2)
                         )
                     }
                     .buttonStyle(.plain)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 10)
                 }
 
                 Spacer()
             }
-            .frame(width: 196)
-            .background(VisualEffectGlass(material: .sidebar, blendingMode: .behindWindow, cornerRadius: 0))
+            .frame(width: 204)
+            .background(KachaTheme.sidebarBg)
 
-            Divider()
+            Rectangle()
+                .fill(KachaTheme.hairlineBorder)
+                .frame(width: 1)
 
             // Detail Content Area
             Group {
@@ -132,9 +131,10 @@ private struct SettingsRootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, 12)
+            .padding(.top, 14)
+            .background(KachaTheme.canvasBg)
         }
-        .frame(width: 800, height: 580)
+        .frame(width: 820, height: 590)
         .onChange(of: store.config) { _, _ in
             store.save()
         }
@@ -166,7 +166,7 @@ private struct ShortcutRecorderButton: View {
     private func startRecording() {
         isRecording = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if event.keyCode == 53 { // Esc cancels recording
+            if event.keyCode == 53 {
                 stopRecording()
                 return nil
             }
@@ -216,7 +216,7 @@ private struct GeneralSettingsTab: View {
                 HStack {
                     Text("点击任意键帽即可自定义按键组合")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(KachaTheme.textMuted)
                     Spacer()
                     Button("恢复默认 (⌥ 1 ~ ⌥ 6)") {
                         store.config.captureShortcut = .defaultCapture
@@ -228,10 +228,10 @@ private struct GeneralSettingsTab: View {
                         store.save()
                         HUDToast.shared.show("已恢复默认快捷键 ⌥ 1 ~ ⌥ 6", icon: "keyboard")
                     }
-                    .controlSize(.small)
+                    .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                 }
             } header: {
-                Label("全局快捷键（单手数字键直达）", systemImage: "keyboard")
+                Text("全局快捷键 · 单手数字键直达")
             }
 
             Section("截屏体验") {
@@ -248,7 +248,7 @@ private struct GeneralSettingsTab: View {
 
                 HStack {
                     TextField("自动保存目录", text: $store.config.autoSaveDirectory)
-                    Button("选择目录...") {
+                    Button("选择目录…") {
                         let panel = NSOpenPanel()
                         panel.canChooseFiles = false
                         panel.canChooseDirectories = true
@@ -256,27 +256,32 @@ private struct GeneralSettingsTab: View {
                             store.config.autoSaveDirectory = url.path
                         }
                     }
+                    .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                 }
             }
 
             Section("系统权限状态") {
                 HStack {
                     let granted = ScreenCaptureService.shared.hasScreenRecordingPermission()
-                    Label(
-                        granted ? "屏幕录制权限：已授权" : "屏幕录制权限：尚未授权",
-                        systemImage: granted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-                    )
-                    .foregroundColor(granted ? .green : .orange)
+                    HStack(spacing: 7) {
+                        Circle()
+                            .fill(granted ? KachaTheme.brandEmerald : KachaTheme.brandAmber)
+                            .frame(width: 7, height: 7)
+                        Text(granted ? "屏幕录制权限：已授权" : "屏幕录制权限：尚未授权")
+                            .font(.system(size: 12.5, weight: .medium))
+                    }
                     Spacer()
                     Button("打开系统设置") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
                             NSWorkspace.shared.open(url)
                         }
                     }
+                    .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                 }
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     private func shortcutRow(_ title: String, binding: Binding<ShortcutBinding>) -> some View {
@@ -308,55 +313,72 @@ private struct AISettingsTab: View {
     }
 
     var body: some View {
-        HSplitView {
-            VStack(spacing: 8) {
-                List(selection: $selectedID) {
-                    ForEach(store.config.providers) { provider in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(provider.name).font(.subheadline.bold())
-                                Text(provider.model).font(.caption2).foregroundColor(.secondary)
+        HStack(spacing: 14) {
+            VStack(spacing: 10) {
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 5) {
+                        ForEach(store.config.providers) { provider in
+                            let isSelected = (selectedIndex.map { store.config.providers[$0].id == provider.id } ?? false)
+                            Button {
+                                selectedID = provider.id
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(provider.name)
+                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .lineLimit(1)
+                                        Text(provider.model)
+                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .foregroundColor(KachaTheme.textMuted)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    if store.config.activeProviderID == provider.id {
+                                        Text("默认")
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundColor(KachaTheme.titaniumContrastFg)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Capsule().fill(KachaTheme.titaniumInk))
+                                    }
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(isSelected ? KachaTheme.recessedBg : Color.clear)
+                                )
                             }
-                            Spacer()
-                            if store.config.activeProviderID == provider.id {
-                                Text("默认")
-                                    .font(.caption2.bold())
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(KachaTheme.pillAccentGradient)
-                                    .clipShape(Capsule())
-                            }
+                            .buttonStyle(.plain)
                         }
-                        .tag(provider.id)
                     }
                 }
 
-                HStack {
-                    Button {
-                        let custom = AIProviderConfig(
-                            name: "自定义 OpenAI 兼容模型",
-                            kind: .openAICompatible,
-                            baseURL: "https://api.siliconflow.cn/v1",
-                            apiKey: "",
-                            model: "Qwen/Qwen2.5-VL-72B-Instruct"
-                        )
-                        store.config.providers.append(custom)
-                        selectedID = custom.id
-                    } label: {
-                        Label("添加服务商", systemImage: "plus")
-                    }
-                    .controlSize(.small)
-                    Spacer()
+                Button {
+                    let custom = AIProviderConfig(
+                        name: "自定义 OpenAI 兼容模型",
+                        kind: .openAICompatible,
+                        baseURL: "https://api.siliconflow.cn/v1",
+                        apiKey: "",
+                        model: "Qwen/Qwen2.5-VL-72B-Instruct"
+                    )
+                    store.config.providers.append(custom)
+                    selectedID = custom.id
+                } label: {
+                    Label("添加服务商", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 8)
-                .padding(.bottom, 8)
+                .buttonStyle(KachaSecondaryButtonStyle(compact: true))
             }
-            .frame(minWidth: 195, maxWidth: 225)
+            .padding(12)
+            .frame(width: 210)
+            .kachaConcentricCard(cornerRadius: 18)
+            .padding(.leading, 14)
+            .padding(.bottom, 14)
 
             if let idx = selectedIndex {
                 Form {
-                    Section("服务商配置（支持自带 Key 或完全离线 Ollama）") {
+                    Section("服务商配置（支持自带 Key 或本地离线 Ollama）") {
                         TextField("显示名称", text: $store.config.providers[idx].name)
                         Picker("接口协议", selection: $store.config.providers[idx].kind) {
                             ForEach(AIProviderKind.allCases) { kind in
@@ -369,9 +391,9 @@ private struct AISettingsTab: View {
                         if store.config.providers[idx].kind != .ollama {
                             SecureField("API Key (仅保存在本地 config.json)", text: $store.config.providers[idx].apiKey)
                         } else {
-                            Text("本地 Ollama 模式无需 API Key，请确保本地已运行 `ollama serve` 并拉取视觉模型（如 `ollama pull qwen2.5vl:7b`）。")
+                            Text("本地 Ollama 模式无需 API Key，请确保本地已运行 ollama serve。")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(KachaTheme.textMuted)
                         }
                     }
 
@@ -384,24 +406,25 @@ private struct AISettingsTab: View {
                     }
 
                     Section {
-                        HStack {
-                            Button("设为默认 AI 引擎") {
+                        HStack(spacing: 8) {
+                            Button("设为默认引擎") {
                                 store.config.activeProviderID = store.config.providers[idx].id
                                 store.save()
                                 HUDToast.shared.show("已设为默认 AI 引擎")
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(KachaPrimaryButtonStyle(compact: true))
                             .disabled(store.config.activeProviderID == store.config.providers[idx].id)
 
-                            Button(isTesting ? "测试中..." : "测试连通性") {
+                            Button(isTesting ? "测试中…" : "测试连通性") {
                                 testProvider(store.config.providers[idx])
                             }
+                            .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                             .disabled(isTesting)
 
                             Spacer()
 
                             if store.config.providers.count > 1 {
-                                Button("删除", role: .destructive) {
+                                Button("删除") {
                                     let removedID = store.config.providers[idx].id
                                     store.config.providers.remove(at: idx)
                                     if store.config.activeProviderID == removedID {
@@ -409,17 +432,19 @@ private struct AISettingsTab: View {
                                     }
                                     selectedID = store.config.providers.first?.id
                                 }
+                                .buttonStyle(KachaDestructiveGhostButtonStyle())
                             }
                         }
 
                         if !testingStatus.isEmpty {
                             Text(testingStatus)
                                 .font(.caption)
-                                .foregroundColor(testingStatus.hasPrefix("✓") ? .green : .orange)
+                                .foregroundColor(testingStatus.hasPrefix("✓") ? KachaTheme.brandEmerald : KachaTheme.brandAmber)
                         }
                     }
                 }
                 .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
             }
         }
     }
@@ -469,6 +494,7 @@ private struct RecordingSettingsTab: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 }
 
@@ -505,6 +531,7 @@ private struct PrivacySettingsTab: View {
                             newRegex = ""
                         }
                     }
+                    .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                 }
                 ForEach(store.config.privacy.customRegexPatterns, id: \.self) { pat in
                     HStack {
@@ -513,12 +540,13 @@ private struct PrivacySettingsTab: View {
                         Button("移除") {
                             store.config.privacy.customRegexPatterns.removeAll { $0 == pat }
                         }
-                        .controlSize(.mini)
+                        .buttonStyle(KachaDestructiveGhostButtonStyle())
                     }
                 }
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 }
 
@@ -542,7 +570,7 @@ private struct SyncSettingsTab: View {
                 if store.config.sync.mode == .localFolder {
                     HStack {
                         TextField("本地 / Git / Syncthing / OneDrive 同步目录", text: $store.config.sync.folderPath)
-                        Button("选择目录...") {
+                        Button("选择目录…") {
                             let panel = NSOpenPanel()
                             panel.canChooseFiles = false
                             panel.canChooseDirectories = true
@@ -550,11 +578,12 @@ private struct SyncSettingsTab: View {
                                 store.config.sync.folderPath = url.path
                             }
                         }
+                        .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                     }
                 } else if store.config.sync.mode == .iCloudDrive {
                     Text("同步路径：\(ConfigSyncEngine.shared.iCloudDriveSyncFileURL().path)")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(KachaTheme.textMuted)
                 } else if store.config.sync.mode == .webDAV {
                     TextField("WebDAV 目录或文件 URL", text: $store.config.sync.webDAVURL)
                     TextField("用户名", text: $store.config.sync.webDAVUsername)
@@ -565,13 +594,13 @@ private struct SyncSettingsTab: View {
             }
 
             Section("同步操作") {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     Button {
                         runSync(push: true)
                     } label: {
                         Label("上传本地配置", systemImage: "arrow.up.circle")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(KachaPrimaryButtonStyle(compact: true))
                     .disabled(isSyncing || store.config.sync.mode == .disabled)
 
                     Button {
@@ -579,6 +608,7 @@ private struct SyncSettingsTab: View {
                     } label: {
                         Label("拉取远端配置", systemImage: "arrow.down.circle")
                     }
+                    .buttonStyle(KachaSecondaryButtonStyle(compact: true))
                     .disabled(isSyncing || store.config.sync.mode == .disabled)
 
                     if isSyncing { ProgressView().scaleEffect(0.7) }
@@ -587,11 +617,12 @@ private struct SyncSettingsTab: View {
                 if !syncStatus.isEmpty {
                     Text(syncStatus)
                         .font(.caption)
-                        .foregroundColor(syncStatus.hasPrefix("✓") ? .green : .orange)
+                        .foregroundColor(syncStatus.hasPrefix("✓") ? KachaTheme.brandEmerald : KachaTheme.brandAmber)
                 }
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     private func runSync(push: Bool) {
@@ -633,24 +664,27 @@ private struct SyncSettingsTab: View {
 
 private struct AboutKachaTab: View {
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 20) {
             Spacer()
+
+            // Sculptural Dark Titanium Aperture Emblem
             ZStack {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(KachaTheme.brandGradient)
-                    .frame(width: 84, height: 84)
-                    .shadow(color: KachaTheme.brandIndigo.opacity(0.45), radius: 18, y: 8)
+                    .fill(KachaTheme.titaniumInk)
+                    .frame(width: 78, height: 78)
+                    .shadow(color: Color.black.opacity(0.16), radius: 18, y: 8)
                 Image(systemName: "camera.aperture")
-                    .font(.system(size: 40, weight: .bold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 36, weight: .semibold))
+                    .foregroundColor(KachaTheme.titaniumContrastFg)
             }
 
             VStack(spacing: 6) {
                 Text("Kacha 咔嚓")
-                    .font(.system(size: 26, weight: .heavy, design: .rounded))
+                    .font(.system(size: 24, weight: .semibold))
+                    .tracking(-0.5)
                 Text("原生跨平台开源截图 · 贴图 · 离线 OCR · AI 工作台 · 录屏工作室")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 13))
+                    .foregroundColor(KachaTheme.textSecondary)
             }
 
             HStack(spacing: 8) {
@@ -664,9 +698,9 @@ private struct AboutKachaTab: View {
                     NSWorkspace.shared.open(url)
                 }
             } label: {
-                Label("访问 GitHub 开源仓库", systemImage: "safari")
+                Label("访问 GitHub 开源仓库", systemImage: "arrow.up.right")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(KachaPrimaryButtonStyle())
             .padding(.top, 6)
 
             Spacer()
@@ -676,10 +710,10 @@ private struct AboutKachaTab: View {
 
     private func badgePill(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11, weight: .semibold, design: .rounded))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(Color.accentColor.opacity(0.14))
-            .clipShape(Capsule())
+            .font(.system(size: 11, weight: .medium))
+            .foregroundColor(KachaTheme.textSecondary)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(KachaTheme.recessedBg))
     }
 }
